@@ -147,13 +147,29 @@ const Dashboard = () => {
   );
 
   const last30Days = subDays(new Date(), 30);
+  const isInitialBalanceTx = (t) => {
+    const cat = (t.category || "").toLowerCase().trim();
+    const desc = (t.description || "").toLowerCase().trim();
+    return (
+      cat === "initial balance" ||
+      cat === "opening balance" ||
+      cat === "initial" ||
+      cat === "initial value" ||
+      desc === "initial balance" ||
+      desc === "opening balance" ||
+      desc === "initial account balance" ||
+      desc === "initial value" ||
+      desc === "account initial balance"
+    );
+  };
+
   const recentTransactions = transactions.filter((t) => {
     if (!t.date) return false;
     return new Date(t.date) >= last30Days;
   });
 
   const totalIncome = recentTransactions
-    .filter((t) => t.type === "income")
+    .filter((t) => t.type === "income" && !isInitialBalanceTx(t))
     .reduce((sum, t) => sum + (t.amount || 0), 0);
 
   const totalExpense = recentTransactions
@@ -174,7 +190,7 @@ const Dashboard = () => {
   });
 
   const currentMonthIncome = currentMonthTransactions
-    .filter((t) => t.type === "income")
+    .filter((t) => t.type === "income" && !isInitialBalanceTx(t))
     .reduce((sum, t) => sum + (t.amount || 0), 0);
 
   const currentMonthExpense = currentMonthTransactions

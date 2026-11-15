@@ -224,6 +224,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           }
         },
         child: SingleChildScrollView(
+          key: const PageStorageKey('accounts_scroll_view'),
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           child: Column(

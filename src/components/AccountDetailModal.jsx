@@ -119,8 +119,38 @@ const AccountDetailModal = ({
 
   const Icon = getAccountIcon(account.type);
 
+  const isInitialBalanceTx = (t) => {
+    if (!t) return false;
+    const desc = (t.description || "").toLowerCase().trim();
+    const cat = (t.category || "").toLowerCase().trim();
+    return (
+      cat === "initial balance" ||
+      cat === "opening balance" ||
+      desc.includes("initial balance") ||
+      desc.includes("opening balance") ||
+      desc === "initial account balance" ||
+      desc === "initial value" ||
+      desc === "account initial balance"
+    );
+  };
+
   const accountTransactions = transactions.filter(
     (t) => t.fromAccountId === account.id || t.toAccountId === account.id
+  );
+
+  const accountIncomeTxs = accountTransactions.filter(
+    (t) => t.type === "income" && !isInitialBalanceTx(t)
+  );
+  const accountExpenseTxs = accountTransactions.filter(
+    (t) => t.type === "expense"
+  );
+  const accountIncome = accountIncomeTxs.reduce(
+    (sum, t) => sum + (Number(t.amount) || 0),
+    0
+  );
+  const accountExpense = accountExpenseTxs.reduce(
+    (sum, t) => sum + (Number(t.amount) || 0),
+    0
   );
 
   const formatYAxis = (value) => {
@@ -216,6 +246,47 @@ const AccountDetailModal = ({
               <Trash2 className="w-3.5 h-3.5" />
               Delete Account
             </button>
+          </div>
+        </div>
+
+        {/* Account Specific Income & Expense Cards (Matching Main Dashboard) */}
+        <div className="grid grid-cols-2 gap-3 py-4 border-b border-gray-100">
+          <div className="bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl p-4 text-white shadow-md shadow-emerald-500/20">
+            <div className="flex items-center justify-between mb-2">
+              <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                <ArrowUpRight className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-xs font-medium text-emerald-100">Income</span>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold truncate">
+              +{currencySymbol}
+              {accountIncome.toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </p>
+            <p className="text-[11px] text-emerald-100/90 mt-1">
+              From {accountIncomeTxs.length} transactions
+            </p>
+          </div>
+
+          <div className="bg-gradient-to-br from-rose-500 to-red-600 rounded-2xl p-4 text-white shadow-md shadow-rose-500/20">
+            <div className="flex items-center justify-between mb-2">
+              <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                <ArrowDownRight className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-xs font-medium text-rose-100">Expense</span>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold truncate">
+              -{currencySymbol}
+              {accountExpense.toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </p>
+            <p className="text-[11px] text-rose-100/90 mt-1">
+              From {accountExpenseTxs.length} transactions
+            </p>
           </div>
         </div>
 

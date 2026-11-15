@@ -106,6 +106,9 @@ const AddAccountModal = ({ onClose, onSave }) => {
               className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
               required
             />
+            <p className="text-xs text-gray-400 mt-1">
+              Initial balance sets starting funds and is not counted as income.
+            </p>
           </div>
 
           <div className="flex gap-3 pt-3 border-t border-gray-100">

@@ -115,10 +115,28 @@ class BudgetProvider extends ChangeNotifier {
     return d.isAfter(thirtyDaysAgo);
   }
 
+  // ─── Filter Out Initial / Opening Balance from Income ───
+  static bool isInitialBalanceTx(TransactionModel t) {
+    final cat = t.category.toLowerCase().trim();
+    final desc = t.description.toLowerCase().trim();
+    return cat == 'initial balance' ||
+        cat == 'opening balance' ||
+        cat == 'initial' ||
+        cat == 'initial value' ||
+        desc == 'initial balance' ||
+        desc == 'opening balance' ||
+        desc == 'initial account balance' ||
+        desc == 'initial value' ||
+        desc == 'account initial balance';
+  }
+
   double get totalIncomeLast30Days {
     final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
     return _transactions
-        .where((t) => t.type == 'income' && t.date.isAfter(thirtyDaysAgo))
+        .where((t) =>
+            t.type == 'income' &&
+            !isInitialBalanceTx(t) &&
+            t.date.isAfter(thirtyDaysAgo))
         .fold(0.0, (sum, t) => sum + t.amount);
   }
   double get recent30DaysIncome => totalIncomeLast30Days;
@@ -133,7 +151,7 @@ class BudgetProvider extends ChangeNotifier {
 
   double get currentMonthIncome {
     return currentMonthTransactions
-        .where((t) => t.type == 'income')
+        .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
         .fold(0.0, (sum, t) => sum + t.amount);
   }
 
@@ -151,7 +169,7 @@ class BudgetProvider extends ChangeNotifier {
       (t) => t.date.year == now.year && t.date.month == now.month,
     );
     final income = monthTxs
-        .where((t) => t.type == 'income')
+        .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
         .fold(0.0, (sum, t) => sum + t.amount);
     final expense = monthTxs
         .where((t) => t.type == 'expense')

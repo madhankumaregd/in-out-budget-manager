@@ -22,32 +22,29 @@ class AuthService {
   Future<UserCredential?> signInWithGoogle() async {
     UserCredential? userCredential;
 
-    try {
-      // First attempt: Firebase Auth signInWithProvider (Web/Chrome Custom Tabs OAuth flow)
-      // This uses Firebase Auth directly (the exact same setup as the web app)
-      final googleProvider = GoogleAuthProvider();
-      googleProvider.addScope('email');
-      googleProvider.addScope('profile');
-      userCredential = await _auth.signInWithProvider(googleProvider);
-    } catch (e) {
-      // Second attempt: Native Google Play Services SDK
-      try {
-        final GoogleSignIn googleSignIn = GoogleSignIn();
-        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-        if (googleUser == null) return null; // User cancelled
+    // Direct Native Google Play Services SDK (shows native on-device account picker without any browser redirect)
+    GoogleSignInAccount? googleUser;
+    GoogleSignIn googleSignIn = GoogleSignIn(
+      serverClientId: '261710938232-2nqq5ihfeqesmrv91tvqcsnnkdiv3i73.apps.googleusercontent.com',
+      scopes: ['email'],
+    );
 
-        final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-        final OAuthCredential credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-        userCredential = await _auth.signInWithCredential(credential);
-      } catch (e2) {
-        throw Exception(
-          'Google Sign-In requires your debug SHA-1 fingerprint (FE:13:15:2C:2E:89:AE:2B:C6:FC:1D:F8:AF:E0:A5:25:A0:96:92:83) to be registered in Firebase Console under Project Settings > Your Android App.',
-        );
-      }
+    try {
+      googleUser = await googleSignIn.signIn();
+    } catch (_) {
+      // Fallback without explicit serverClientId if needed
+      googleSignIn = GoogleSignIn(scopes: ['email']);
+      googleUser = await googleSignIn.signIn();
     }
+
+    if (googleUser == null) return null; // User dismissed/cancelled account picker
+
+    final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+    final OAuthCredential credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+    userCredential = await _auth.signInWithCredential(credential);
 
     final user = userCredential.user;
     if (user != null) {

@@ -842,6 +842,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             if (user != null) budget.updateUser(user.uid);
           },
           child: ListView.builder(
+            key: PageStorageKey('transactions_list_page_${month.year}_${month.month}'),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             itemCount: dateGroups.length,
@@ -977,6 +978,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         if (user != null) budget.updateUser(user.uid);
       },
       child: ListView.builder(
+        key: const PageStorageKey('transactions_custom_range_list'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         itemCount: grouped.length,

@@ -112,19 +112,22 @@ class ThemeExplosionEffectState extends State<ThemeExplosionEffect>
           // 1. Bottom layer: The old screen snapshot (visible outside the expanding circle)
           if (_isExploding && _oldScreenSnapshot != null)
             Positioned.fill(
+              key: const ValueKey('theme_explosion_old_snapshot'),
               child: RawImage(
                 image: _oldScreenSnapshot,
                 fit: BoxFit.fill,
               ),
             ),
 
-          // 2. Top layer: The new theme widget.child revealed smoothly through the expanding circular clip
-          if (_isExploding)
-            AnimatedBuilder(
+          // 2. Main layer: Preserved continuously in the exact same slot without unmounting
+          KeyedSubtree(
+            key: const ValueKey('theme_explosion_main_content'),
+            child: AnimatedBuilder(
               animation: _animation,
               builder: (context, child) {
                 return ClipPath(
                   clipper: _CircularRevealClipper(
+                    isExploding: _isExploding,
                     progress: _animation.value,
                     origin: _origin,
                   ),
@@ -132,13 +135,13 @@ class ThemeExplosionEffectState extends State<ThemeExplosionEffect>
                 );
               },
               child: widget.child,
-            )
-          else
-            widget.child,
+            ),
+          ),
 
           // 3. Shockwave glow ring at the perimeter of the expanding circle
           if (_isExploding)
             Positioned.fill(
+              key: const ValueKey('theme_explosion_shockwave_ring'),
               child: IgnorePointer(
                 child: AnimatedBuilder(
                   animation: _animation,
@@ -160,18 +163,19 @@ class ThemeExplosionEffectState extends State<ThemeExplosionEffect>
 }
 
 class _CircularRevealClipper extends CustomClipper<Path> {
+  final bool isExploding;
   final double progress;
   final Offset origin;
 
   _CircularRevealClipper({
+    required this.isExploding,
     required this.progress,
     required this.origin,
   });
 
   @override
   Path getClip(Size size) {
-    if (progress <= 0.0) return Path();
-    if (progress >= 1.0) {
+    if (!isExploding || progress <= 0.0 || progress >= 1.0) {
       return Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     }
 
@@ -187,7 +191,9 @@ class _CircularRevealClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant _CircularRevealClipper oldClipper) {
-    return oldClipper.progress != progress || oldClipper.origin != origin;
+    return oldClipper.isExploding != isExploding ||
+        oldClipper.progress != progress ||
+        oldClipper.origin != origin;
   }
 }
 

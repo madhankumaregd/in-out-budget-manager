@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
@@ -14,7 +15,6 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   bool _isLocalInitialized = false;
-  bool _hasShownWelcomeNotif = false;
 
   /// Initialize local notification channels and platform settings
   Future<void> initLocalNotifications() async {
@@ -22,7 +22,7 @@ class NotificationService {
 
     try {
       const androidSettings =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+          AndroidInitializationSettings('@drawable/ic_notification');
       const iosSettings = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -79,14 +79,6 @@ class NotificationService {
       if (androidImplementation != null) {
         final granted =
             await androidImplementation.requestNotificationsPermission();
-        if (granted == true && !_hasShownWelcomeNotif) {
-          _hasShownWelcomeNotif = true;
-          await showSystemNotification(
-            title: 'IN & OUT Notifications Enabled',
-            body: 'You will receive daily financial summaries and security alerts for low balances.',
-            id: 1001,
-          );
-        }
         return granted ?? false;
       }
 
@@ -131,7 +123,9 @@ class NotificationService {
         enableVibration: true,
         playSound: true,
         showWhen: true,
-        icon: '@mipmap/ic_launcher',
+        icon: '@drawable/ic_notification',
+        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: Color(0xFF6366F1),
       );
 
       const iosDetails = DarwinNotificationDetails(

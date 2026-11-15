@@ -27,9 +27,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   final GlobalKey _topThemeBtnKey = GlobalKey();
 
   final List<Widget> _screens = const [
-    DashboardScreen(),
-    TransactionsScreen(),
-    AccountsScreen(),
+    DashboardScreen(key: PageStorageKey('dashboard_screen_tab')),
+    TransactionsScreen(key: PageStorageKey('transactions_screen_tab')),
+    AccountsScreen(key: PageStorageKey('accounts_screen_tab')),
   ];
 
   @override

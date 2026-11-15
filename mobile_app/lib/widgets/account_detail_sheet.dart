@@ -6,6 +6,8 @@ import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../core/utils/date_formatter.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
+import 'stat_card.dart';
+import '../providers/budget_provider.dart';
 
 class AccountDetailSheet extends StatelessWidget {
   final AccountModel account;
@@ -79,6 +81,17 @@ class AccountDetailSheet extends StatelessWidget {
     final accountTxs = transactions.where(
       (t) => t.fromAccountId == account.id || t.toAccountId == account.id,
     ).toList();
+
+    // Specific Income and Expense for this account:
+    final accountIncomeTxs = accountTxs.where(
+      (t) => t.isIncome && !BudgetProvider.isInitialBalanceTx(t),
+    ).toList();
+    final accountExpenseTxs = accountTxs.where(
+      (t) => t.isExpense,
+    ).toList();
+
+    final double accountIncome = accountIncomeTxs.fold(0.0, (sum, t) => sum + t.amount);
+    final double accountExpense = accountExpenseTxs.fold(0.0, (sum, t) => sum + t.amount);
 
     // Compute chronological history points:
     final List<Map<String, dynamic>> rawPoints = [
@@ -207,6 +220,33 @@ class AccountDetailSheet extends StatelessWidget {
               ),
             ],
           ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // ── Specific Income & Expense of this Account ──
+        Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                title: 'Income',
+                amountText: '+${CurrencyFormatter.format(accountIncome, symbol: currencySymbol)}',
+                subtitle: 'From ${accountIncomeTxs.length} txns',
+                icon: Icons.trending_up_rounded,
+                gradient: AppColors.incomeCardGradient,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: StatCard(
+                title: 'Expense',
+                amountText: '-${CurrencyFormatter.format(accountExpense, symbol: currencySymbol)}',
+                subtitle: 'From ${accountExpenseTxs.length} txns',
+                icon: Icons.trending_down_rounded,
+                gradient: AppColors.expenseCardGradient,
+              ),
+            ),
+          ],
         ),
 
         const SizedBox(height: 20),

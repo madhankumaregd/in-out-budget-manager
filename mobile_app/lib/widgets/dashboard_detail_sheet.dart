@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../models/transaction_model.dart';
+import '../providers/budget_provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../core/utils/date_formatter.dart';
@@ -152,7 +153,12 @@ class DashboardDetailSheet extends StatelessWidget {
       );
     }
 
-    final filtered = transactions.where((t) => t.type == mode).toList();
+    final filtered = transactions.where((t) {
+      if (mode == 'income') {
+        return t.type == 'income' && !BudgetProvider.isInitialBalanceTx(t);
+      }
+      return t.type == mode;
+    }).toList();
 
     if (filtered.isEmpty) {
       return Container(

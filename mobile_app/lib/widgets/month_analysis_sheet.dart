@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction_model.dart';
+import '../providers/budget_provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
@@ -89,7 +90,9 @@ class _MonthAnalysisSheetState extends State<MonthAnalysisSheet> {
       return t.date.year == widget.month.year && t.date.month == widget.month.month;
     }).toList();
 
-    final incomeTxs = monthTxs.where((t) => t.isIncome).toList();
+    final incomeTxs = monthTxs
+        .where((t) => t.isIncome && !BudgetProvider.isInitialBalanceTx(t))
+        .toList();
     final expenseTxs = monthTxs.where((t) => t.isExpense).toList();
 
     final totalIncome = incomeTxs.fold(0.0, (sum, t) => sum + t.amount);

@@ -155,6 +155,8 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
             prefixStyle: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
             filled: true,
             fillColor: inputBg,
+            helperText: 'Initial balance sets starting funds and is not counted as income.',
+            helperStyle: TextStyle(color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade500, fontSize: 11),
           ),
         ),
 

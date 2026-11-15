@@ -65,13 +65,18 @@ class StatCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Text(
-              effectiveAmount,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: -0.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                effectiveAmount,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: -0.5,
+                ),
               ),
             ),
             const SizedBox(height: 6),

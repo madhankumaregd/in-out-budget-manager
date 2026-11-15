@@ -174,6 +174,7 @@ class DashboardScreen extends StatelessWidget {
         }
       },
       child: SingleChildScrollView(
+        key: const PageStorageKey('dashboard_scroll_view'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Column(
