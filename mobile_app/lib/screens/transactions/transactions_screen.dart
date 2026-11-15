@@ -251,17 +251,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           if (_showFilters)
             _buildFilterPanel(context, budget, cardBg, cardBorder, textPrimaryColor, textSecondaryColor, inputBg, isDark),
 
-          // Month Navigator Header (if custom date range is NOT active)
-          if (!budget.isCustomRangeActive)
-            _buildMonthNavigatorHeader(context, budget, currency, cardBg, cardBorder, textPrimaryColor, isDark)
-          else
+          // Custom Date Range Header (only active when user sets explicit custom date filter)
+          if (budget.isCustomRangeActive)
             _buildCustomRangeActiveHeader(context, budget),
 
-          // Transaction List Content
+          // Transaction List Content (Paged by Month with synchronized Month Navigator Header, or Custom Range)
           Expanded(
             child: budget.isCustomRangeActive
                 ? _buildCustomRangeGroupedList(context, budget, currency, cardBg, cardBorder, textPrimaryColor, textSecondaryColor)
-                : _buildMonthPageView(context, budget, currency, textSecondaryColor, isDark),
+                : _buildMonthPageView(context, budget, currency, textPrimaryColor, textSecondaryColor, cardBg, cardBorder, isDark),
           ),
         ],
       ),
@@ -551,15 +549,28 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildMonthNavigatorHeader(
-    BuildContext context,
-    BudgetProvider budget,
-    String currency,
-    Color cardBg,
-    Color cardBorder,
-    Color textPrimaryColor,
-    bool isDark,
-  ) {
+  Widget _buildMonthNavigatorHeader({
+    required BuildContext context,
+    required BudgetProvider budget,
+    required DateTime month,
+    required String currency,
+    required Color cardBg,
+    required Color cardBorder,
+    required Color textPrimaryColor,
+    required bool isDark,
+  }) {
+    final monthTxs = budget.getTransactionsForMonth(month);
+    final monthIncome = monthTxs
+        .where((t) => t.isIncome && !BudgetProvider.isInitialBalanceTx(t))
+        .fold(0.0, (sum, t) => sum + t.amount);
+    final monthExpense = monthTxs
+        .where((t) => t.isExpense)
+        .fold(0.0, (sum, t) => sum + t.amount);
+
+    final now = DateTime.now();
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
+    final monthDisplayName = DateFormat('MMMM yyyy').format(month);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -588,14 +599,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   child: Column(
                     children: [
                       Text(
-                        budget.monthDisplayName,
+                        monthDisplayName,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: textPrimaryColor,
                         ),
                       ),
-                      if (!budget.isCurrentMonth)
+                      if (!isCurrentMonth)
                         Container(
                           margin: const EdgeInsets.only(top: 2),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -638,7 +649,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '+${CurrencyFormatter.format(budget.currentMonthIncome, currency: currency)}',
+                  '+${CurrencyFormatter.format(monthIncome, currency: currency)}',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -654,7 +665,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '-${CurrencyFormatter.format(budget.currentMonthExpense, currency: currency)}',
+                  '-${CurrencyFormatter.format(monthExpense, currency: currency)}',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -669,7 +680,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 onTap: () {
                   MonthAnalysisSheet.show(
                     context: context,
-                    month: budget.selectedMonth,
+                    month: month,
                     transactions: budget.transactions,
                     currency: currency,
                   );
@@ -764,7 +775,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     BuildContext context,
     BudgetProvider budget,
     String currency,
+    Color textPrimaryColor,
     Color textSecondaryColor,
+    Color cardBg,
+    Color cardBorder,
     bool isDark,
   ) {
     return PageView.builder(
@@ -780,85 +794,100 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final month = _indexToMonth(pageIndex);
         final txList = budget.getTransactionsForMonth(month);
 
-        if (txList.isEmpty) {
-          return RefreshIndicator(
-            color: AppColors.primaryIndigo,
-            onRefresh: () async {
-              final user = context.read<AuthProvider>().currentUser;
-              if (user != null) budget.updateUser(user.uid);
-            },
-            child: LayoutBuilder(
-              builder: (ctx, constraints) {
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Container(
-                    width: constraints.maxWidth,
-                    height: constraints.maxHeight,
-                    color: Colors.transparent, // Ensures entire empty viewport receives horizontal drag events
-                    alignment: Alignment.center,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.receipt_long_rounded,
-                            size: 56,
-                            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No transactions in ${DateFormat('MMMM yyyy').format(month)}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: textSecondaryColor,
+        return Column(
+          children: [
+            // Month Navigator Header sits directly inside the page so it swipes seamlessly with transactions!
+            _buildMonthNavigatorHeader(
+              context: context,
+              budget: budget,
+              month: month,
+              currency: currency,
+              cardBg: cardBg,
+              cardBorder: cardBorder,
+              textPrimaryColor: textPrimaryColor,
+              isDark: isDark,
+            ),
+            Expanded(
+              child: txList.isEmpty
+                  ? RefreshIndicator(
+                      color: AppColors.primaryIndigo,
+                      onRefresh: () async {
+                        final user = context.read<AuthProvider>().currentUser;
+                        if (user != null) budget.updateUser(user.uid);
+                      },
+                      child: LayoutBuilder(
+                        builder: (ctx, constraints) {
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: Container(
+                              width: constraints.maxWidth,
+                              height: constraints.maxHeight,
+                              color: Colors.transparent, // Ensures entire empty viewport receives horizontal drag events
+                              alignment: Alignment.center,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.receipt_long_rounded,
+                                      size: 56,
+                                      color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'No transactions in ${DateFormat('MMMM yyyy').format(month)}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: textSecondaryColor,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Swipe left / right to navigate months',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Swipe left / right to navigate months',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
+                      ),
+                    )
+                  : RefreshIndicator(
+                      color: AppColors.primaryIndigo,
+                      onRefresh: () async {
+                        final user = context.read<AuthProvider>().currentUser;
+                        if (user != null) budget.updateUser(user.uid);
+                      },
+                      child: ListView.builder(
+                        key: PageStorageKey('transactions_list_page_${month.year}_${month.month}'),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        itemCount: _groupTransactionsByDate(txList).length,
+                        itemBuilder: (ctx, groupIndex) {
+                          final dateGroups = _groupTransactionsByDate(txList);
+                          final group = dateGroups[groupIndex];
+                          return _buildDateGroupSection(
+                            context: context,
+                            budget: budget,
+                            date: group.date,
+                            transactions: group.items,
+                            currency: currency,
+                            textSecondaryColor: textSecondaryColor,
+                            isFirst: groupIndex == 0,
+                          );
+                        },
                       ),
                     ),
-                  ),
-                );
-              },
             ),
-          );
-        }
-
-        final dateGroups = _groupTransactionsByDate(txList);
-        return RefreshIndicator(
-          color: AppColors.primaryIndigo,
-          onRefresh: () async {
-            final user = context.read<AuthProvider>().currentUser;
-            if (user != null) budget.updateUser(user.uid);
-          },
-          child: ListView.builder(
-            key: PageStorageKey('transactions_list_page_${month.year}_${month.month}'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            itemCount: dateGroups.length,
-            itemBuilder: (ctx, groupIndex) {
-              final group = dateGroups[groupIndex];
-              return _buildDateGroupSection(
-                context: context,
-                budget: budget,
-                date: group.date,
-                transactions: group.items,
-                currency: currency,
-                textSecondaryColor: textSecondaryColor,
-                isFirst: groupIndex == 0,
-              );
-            },
-          ),
+          ],
         );
       },
     );

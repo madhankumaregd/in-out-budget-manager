@@ -8,6 +8,7 @@ class SwipeDismissBottomSheet extends StatelessWidget {
   final Widget child;
   final bool isDark;
   final bool showHeader;
+  final ScrollController? scrollController;
 
   const SwipeDismissBottomSheet({
     super.key,
@@ -17,6 +18,7 @@ class SwipeDismissBottomSheet extends StatelessWidget {
     required this.child,
     this.isDark = false,
     this.showHeader = true,
+    this.scrollController,
   });
 
   static Future<T?> show<T>({
@@ -32,13 +34,21 @@ class SwipeDismissBottomSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => SwipeDismissBottomSheet(
-        title: title,
-        subtitle: subtitle,
-        leading: leading,
-        isDark: isDark,
-        showHeader: showHeader,
-        child: child,
+      enableDrag: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.80, // Exactly 80% at initial stage regardless of details
+        minChildSize: 0.35,
+        maxChildSize: 1.00,    // Seamlessly drag up to complete top 100%
+        expand: false,
+        builder: (sheetContext, scrollController) => SwipeDismissBottomSheet(
+          title: title,
+          subtitle: subtitle,
+          leading: leading,
+          isDark: isDark,
+          showHeader: showHeader,
+          scrollController: scrollController,
+          child: child,
+        ),
       ),
     );
   }
@@ -65,11 +75,7 @@ class SwipeDismissBottomSheet extends StatelessWidget {
           ),
         ],
       ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Swipe Down Handle (Pull Pill) ──
@@ -133,10 +139,16 @@ class SwipeDismissBottomSheet extends StatelessWidget {
             Divider(height: 1, color: dividerColor),
           ],
 
-          // ── Sheet Content ──
-          Flexible(
+          // ── Sheet Content (Attached to DraggableScrollableSheet controller) ──
+          Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              controller: scrollController,
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
               child: child,
             ),
           ),

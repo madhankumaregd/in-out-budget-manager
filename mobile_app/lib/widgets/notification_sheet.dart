@@ -75,9 +75,9 @@ class NotificationSheet extends StatelessWidget {
     final unreadCount = notifProv.unreadCount;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.65,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
+      initialChildSize: 0.80,
+      minChildSize: 0.35,
+      maxChildSize: 1.00,
       expand: false,
       builder: (context, scrollController) {
         return Column(

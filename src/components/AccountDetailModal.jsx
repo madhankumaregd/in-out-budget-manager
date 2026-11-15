@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   LineChart,
   Line,
@@ -20,6 +20,8 @@ import {
   ArrowLeftRight,
   TrendingUp,
   Clock,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 /**
@@ -134,21 +136,48 @@ const AccountDetailModal = ({
     );
   };
 
+  const [selectedMonth, setSelectedMonth] = useState(new Date());
+
+  const prevMonth = () => {
+    setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  };
+
+  const nextMonth = () => {
+    setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  };
+
+  const jumpToCurrentMonth = () => {
+    setSelectedMonth(new Date());
+  };
+
+  const isCurrentMonth =
+    selectedMonth.getFullYear() === new Date().getFullYear() &&
+    selectedMonth.getMonth() === new Date().getMonth();
+
+  const isSameMonth = (d1, d2) =>
+    d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth();
+
   const accountTransactions = transactions.filter(
     (t) => t.fromAccountId === account.id || t.toAccountId === account.id
   );
 
-  const accountIncomeTxs = accountTransactions.filter(
+  const monthTransactions = accountTransactions.filter((t) => {
+    if (!t.date) return false;
+    const d = new Date(t.date);
+    return isSameMonth(d, selectedMonth);
+  });
+
+  const monthIncomeTxs = monthTransactions.filter(
     (t) => t.type === "income" && !isInitialBalanceTx(t)
   );
-  const accountExpenseTxs = accountTransactions.filter(
+  const monthExpenseTxs = monthTransactions.filter(
     (t) => t.type === "expense"
   );
-  const accountIncome = accountIncomeTxs.reduce(
+  const monthIncome = monthIncomeTxs.reduce(
     (sum, t) => sum + (Number(t.amount) || 0),
     0
   );
-  const accountExpense = accountExpenseTxs.reduce(
+  const monthExpense = monthExpenseTxs.reduce(
     (sum, t) => sum + (Number(t.amount) || 0),
     0
   );
@@ -249,8 +278,39 @@ const AccountDetailModal = ({
           </div>
         </div>
 
-        {/* Account Specific Income & Expense Cards (Matching Main Dashboard) */}
-        <div className="grid grid-cols-2 gap-3 py-4 border-b border-gray-100">
+        {/* Month Navigator Header (Arrows, Month Name, Jump to Current Month) */}
+        <div className="flex items-center justify-between py-2.5 px-3 bg-gray-50/80 rounded-xl my-3 border border-gray-100">
+          <button
+            onClick={prevMonth}
+            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            title="Previous Month"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex flex-col items-center">
+            <span className="text-sm font-bold text-gray-800">
+              {format(selectedMonth, "MMMM yyyy")}
+            </span>
+            {!isCurrentMonth && (
+              <button
+                onClick={jumpToCurrentMonth}
+                className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md mt-0.5"
+              >
+                Jump to Current Month
+              </button>
+            )}
+          </div>
+          <button
+            onClick={nextMonth}
+            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            title="Next Month"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Account Specific Income & Expense Cards (Matching Main Dashboard for Selected Month) */}
+        <div className="grid grid-cols-2 gap-3 py-2 border-b border-gray-100">
           <div className="bg-gradient-to-br from-emerald-500 to-green-600 rounded-2xl p-4 text-white shadow-md shadow-emerald-500/20">
             <div className="flex items-center justify-between mb-2">
               <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
@@ -260,13 +320,13 @@ const AccountDetailModal = ({
             </div>
             <p className="text-xl sm:text-2xl font-bold truncate">
               +{currencySymbol}
-              {accountIncome.toLocaleString("en-IN", {
+              {monthIncome.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
             </p>
             <p className="text-[11px] text-emerald-100/90 mt-1">
-              From {accountIncomeTxs.length} transactions
+              From {monthIncomeTxs.length} transactions
             </p>
           </div>
 
@@ -279,18 +339,18 @@ const AccountDetailModal = ({
             </div>
             <p className="text-xl sm:text-2xl font-bold truncate">
               -{currencySymbol}
-              {accountExpense.toLocaleString("en-IN", {
+              {monthExpense.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
             </p>
             <p className="text-[11px] text-rose-100/90 mt-1">
-              From {accountExpenseTxs.length} transactions
+              From {monthExpenseTxs.length} transactions
             </p>
           </div>
         </div>
 
-        {/* Balance Trend Graph (Past on Left, Current Value on Right Edge) */}
+        {/* Balance Trend Graph */}
         <div className="py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold text-gray-700 flex items-center gap-2">
@@ -355,13 +415,15 @@ const AccountDetailModal = ({
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold text-gray-700 flex items-center gap-2">
               <Clock className="w-4 h-4 text-violet-600" />
-              Recent Transactions ({accountTransactions.length})
+              Recent Transactions ({monthTransactions.length})
             </h4>
-            <span className="text-xs text-gray-400">Latest 10</span>
+            <span className="text-xs text-gray-400">
+              {format(selectedMonth, "MMMM yyyy")}
+            </span>
           </div>
 
           <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-            {accountTransactions.slice(0, 10).map((t) => {
+            {monthTransactions.map((t) => {
               const isIncome = t.type === "income";
               const isTransferIn = t.type === "transfer" && t.toAccountId === account.id;
               const isPositive = isIncome || isTransferIn;
@@ -417,9 +479,9 @@ const AccountDetailModal = ({
               );
             })}
 
-            {accountTransactions.length === 0 && (
-              <div className="text-center py-8 text-gray-400 text-xs">
-                No recent transactions for this account yet.
+            {monthTransactions.length === 0 && (
+              <div className="py-8 text-center text-gray-400 text-sm">
+                No transactions recorded for {format(selectedMonth, "MMMM yyyy")}.
               </div>
             )}
           </div>
