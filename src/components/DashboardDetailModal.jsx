@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
+import { isInitialBalanceTx, isTransactionInMonth } from "../utils/budgetHelpers";
 import {
   X,
   TrendingUp,
@@ -81,18 +82,17 @@ const TxRow = ({ t, getAccountName, currencySymbol }) => {
   );
 };
 
+const AccountTypeIcon = ({ type }) => {
+  if (type === "bank") return <Building className="w-6 h-6 text-violet-600" />;
+  if (type === "credit_card") return <CreditCard className="w-6 h-6 text-violet-600" />;
+  return <Wallet className="w-6 h-6 text-violet-600" />;
+};
+
 /* ─────────────────────────────────────────────────────────────
    Account card used inside blue (Total Balance) view
 ────────────────────────────────────────────────────────────── */
 const AccountCard = ({ account, onClick }) => {
   const { currencySymbol } = useAuth();
-
-  const getIcon = (type) => {
-    if (type === "bank") return Building;
-    if (type === "credit_card") return CreditCard;
-    return Wallet;
-  };
-  const Icon = getIcon(account.type);
 
   return (
     <motion.button
@@ -103,7 +103,7 @@ const AccountCard = ({ account, onClick }) => {
     >
       <div className="flex items-center gap-4">
         <div className="w-12 h-12 bg-gradient-to-br from-violet-100 to-purple-100 rounded-xl flex items-center justify-center shrink-0">
-          <Icon className="w-6 h-6 text-violet-600" />
+          <AccountTypeIcon type={account.type} />
         </div>
         <div>
           <p className="font-bold text-gray-800">{account.name}</p>
@@ -145,7 +145,10 @@ const DashboardDetailModal = ({
     return acc ? acc.name : "N/A";
   };
 
-  // Compute what to display
+  const now = new Date();
+  const currentMonthLabel = format(now, "MMMM yyyy");
+
+  // Compute what to display (income/expense match Dashboard's current month cards)
   const filteredTx =
     mode === "accounts"
       ? selectedAccount
@@ -155,7 +158,13 @@ const DashboardDetailModal = ({
               t.toAccountId === selectedAccount.id,
           )
         : []
-      : transactions.filter((t) => t.type === mode);
+      : transactions.filter((t) => {
+          if (!isTransactionInMonth(t, now)) return false;
+          if (mode === "income") {
+            return t.type === "income" && !isInitialBalanceTx(t);
+          }
+          return t.type === mode;
+        });
 
   const totalAmount = filteredTx.reduce((sum, t) => sum + (t.amount || 0), 0);
 
@@ -163,17 +172,17 @@ const DashboardDetailModal = ({
   const config = {
     income: {
       title: "Income History",
-      subtitle: `${filteredTx.length} income transactions`,
+      subtitle: `${currentMonthLabel} · ${filteredTx.length} income transactions`,
       gradient: "from-green-500 to-emerald-600",
       icon: TrendingUp,
-      label: "Total Income",
+      label: `Total Income (${format(now, "MMM")})`,
     },
     expense: {
       title: "Expense History",
-      subtitle: `${filteredTx.length} expense transactions`,
+      subtitle: `${currentMonthLabel} · ${filteredTx.length} expense transactions`,
       gradient: "from-red-500 to-rose-600",
       icon: TrendingDown,
-      label: "Total Spent",
+      label: `Total Spent (${format(now, "MMM")})`,
     },
     accounts: {
       title: selectedAccount ? selectedAccount.name : "All Accounts",

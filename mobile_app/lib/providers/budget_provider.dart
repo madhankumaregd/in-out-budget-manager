@@ -149,6 +149,54 @@ class BudgetProvider extends ChangeNotifier {
   }
   double get recent30DaysExpense => totalExpenseLast30Days;
 
+  // ─── Calendar-Month Aggregations (Independent of Transactions Tab Filter) ───
+  List<TransactionModel> transactionsForCalendarMonth(DateTime month) {
+    return _transactions.where((t) {
+      return t.date.year == month.year && t.date.month == month.month;
+    }).toList();
+  }
+
+  double getCalendarMonthIncome(DateTime month) {
+    return transactionsForCalendarMonth(month)
+        .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
+        .fold(0.0, (sum, t) => sum + t.amount);
+  }
+
+  double getCalendarMonthExpense(DateTime month) {
+    return transactionsForCalendarMonth(month)
+        .where((t) => t.type == 'expense')
+        .fold(0.0, (sum, t) => sum + t.amount);
+  }
+
+  int getCalendarMonthIncomeCount(DateTime month) {
+    return transactionsForCalendarMonth(month)
+        .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
+        .length;
+  }
+
+  int getCalendarMonthExpenseCount(DateTime month) {
+    return transactionsForCalendarMonth(month)
+        .where((t) => t.type == 'expense')
+        .length;
+  }
+
+  double get thisMonthIncome => getCalendarMonthIncome(DateTime.now());
+  double get thisMonthExpense => getCalendarMonthExpense(DateTime.now());
+  int get thisMonthIncomeCount => getCalendarMonthIncomeCount(DateTime.now());
+  int get thisMonthExpenseCount => getCalendarMonthExpenseCount(DateTime.now());
+
+  Map<String, double> getCategorySpendingForMonth(DateTime month) {
+    final Map<String, double> result = {};
+    for (var tx in transactionsForCalendarMonth(month)) {
+      if (tx.type == 'expense' && tx.category.isNotEmpty) {
+        result[tx.category] = (result[tx.category] ?? 0.0) + tx.amount;
+      }
+    }
+    final sorted = result.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return Map.fromEntries(sorted);
+  }
+
   double get currentMonthIncome {
     return currentMonthTransactions
         .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
@@ -165,19 +213,8 @@ class BudgetProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get monthlySummaryData {
     final now = DateTime.now();
     final currentMonthName = DateFormat('MMM').format(now);
-    final monthTxs = _transactions.where(
-      (t) => t.date.year == now.year && t.date.month == now.month,
-    );
-    final income = monthTxs
-        .where((t) => t.type == 'income' && !isInitialBalanceTx(t))
-        .fold(0.0, (sum, t) => sum + t.amount);
-    final expense = monthTxs
-        .where((t) => t.type == 'expense')
-        .fold(0.0, (sum, t) => sum + t.amount);
-
-    if (income == 0 && expense == 0) {
-      return [];
-    }
+    final income = getCalendarMonthIncome(now);
+    final expense = getCalendarMonthExpense(now);
 
     return [
       {
@@ -189,17 +226,11 @@ class BudgetProvider extends ChangeNotifier {
   }
   List<Map<String, dynamic>> get monthlySummaries => monthlySummaryData;
 
-  // ─── Category Breakdown for Donut Chart ───
-  Map<String, double> get categorySpendingData {
-    final Map<String, double> result = {};
-    for (var tx in _transactions) {
-      if (tx.type == 'expense' && tx.category.isNotEmpty) {
-        result[tx.category] = (result[tx.category] ?? 0.0) + tx.amount;
-      }
-    }
-    return result;
-  }
+  // ─── Category Breakdown for Donut Chart (Current Month Only) ───
+  Map<String, double> get categorySpendingData =>
+      getCategorySpendingForMonth(DateTime.now());
   Map<String, double> get categoryExpenseData => categorySpendingData;
+  Map<String, double> get currentMonthCategorySpending => categorySpendingData;
 
   // ─── Filter & Navigation Controls ───
   void setSearchQuery(String query) {

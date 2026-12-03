@@ -8,20 +8,12 @@ import {
 } from "../firebase/firestoreService";
 import { evaluateAndSyncNotifications } from "../firebase/notificationService";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
-  LabelList,
 } from "recharts";
-import { subDays } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Plus, 
@@ -32,12 +24,22 @@ import {
   ArrowDownCircle,
   RefreshCw,
   Loader,
-  Shield
+  Shield,
+  ChevronRight
 } from "lucide-react";
 import AddAccountModal from "../components/AddAccountModal";
 import AddTransactionModal from "../components/AddTransactionModal";
 import TransferModal from "../components/TransferModal";
 import DashboardDetailModal from "../components/DashboardDetailModal";
+import CategorySpendingModal from "../components/CategorySpendingModal";
+import MonthlySummaryModal from "../components/MonthlySummaryModal";
+import MonthlySummaryChart from "../components/MonthlySummaryChart";
+import AccountDetailModal from "../components/AccountDetailModal";
+import {
+  CATEGORY_CHART_COLORS,
+  isInitialBalanceTx,
+  isTransactionInMonth,
+} from "../utils/budgetHelpers";
 import toast from 'react-hot-toast';
 
 const Dashboard = () => {
@@ -50,6 +52,9 @@ const Dashboard = () => {
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [detailMode, setDetailMode] = useState(null);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showMonthlySummaryModal, setShowMonthlySummaryModal] = useState(false);
+  const [selectedDetailAccount, setSelectedDetailAccount] = useState(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -91,7 +96,7 @@ const Dashboard = () => {
     return () => {
       isMounted = false;
     };
-  }, [currentUser]);
+  }, [currentUser, currencySymbol]);
 
   const handleAddAccount = async (accountData) => {
     if (!currentUser) return;
@@ -146,36 +151,6 @@ const Dashboard = () => {
     0,
   );
 
-  const last30Days = subDays(new Date(), 30);
-  const isInitialBalanceTx = (t) => {
-    const cat = (t.category || "").toLowerCase().trim();
-    const desc = (t.description || "").toLowerCase().trim();
-    return (
-      cat === "initial balance" ||
-      cat === "opening balance" ||
-      cat === "initial" ||
-      cat === "initial value" ||
-      desc === "initial balance" ||
-      desc === "opening balance" ||
-      desc === "initial account balance" ||
-      desc === "initial value" ||
-      desc === "account initial balance"
-    );
-  };
-
-  const recentTransactions = transactions.filter((t) => {
-    if (!t.date) return false;
-    return new Date(t.date) >= last30Days;
-  });
-
-  const totalIncome = recentTransactions
-    .filter((t) => t.type === "income" && !isInitialBalanceTx(t))
-    .reduce((sum, t) => sum + (t.amount || 0), 0);
-
-  const totalExpense = recentTransactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + (t.amount || 0), 0);
-
   const now = new Date();
   const currentMonthShort = now.toLocaleString("en-US", { month: "short" });
   const currentMonthTitle = now.toLocaleString("en-US", {
@@ -183,116 +158,39 @@ const Dashboard = () => {
     year: "numeric",
   });
 
-  const currentMonthTransactions = transactions.filter((t) => {
-    if (!t.date) return false;
-    const d = new Date(t.date);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  });
+  const currentMonthTransactions = transactions.filter((t) =>
+    isTransactionInMonth(t, now)
+  );
 
-  const currentMonthIncome = currentMonthTransactions
-    .filter((t) => t.type === "income" && !isInitialBalanceTx(t))
-    .reduce((sum, t) => sum + (t.amount || 0), 0);
+  const currentMonthIncomeTxs = currentMonthTransactions.filter(
+    (t) => t.type === "income" && !isInitialBalanceTx(t)
+  );
+  const currentMonthExpenseTxs = currentMonthTransactions.filter(
+    (t) => t.type === "expense"
+  );
 
-  const currentMonthExpense = currentMonthTransactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + (t.amount || 0), 0);
+  const totalIncome = currentMonthIncomeTxs.reduce(
+    (sum, t) => sum + (t.amount || 0),
+    0
+  );
 
-  const monthlyData =
-    currentMonthIncome > 0 || currentMonthExpense > 0
-      ? [
-          {
-            month: currentMonthShort,
-            income: currentMonthIncome,
-            expense: currentMonthExpense,
-          },
-        ]
-      : [];
+  const totalExpense = currentMonthExpenseTxs.reduce(
+    (sum, t) => sum + (t.amount || 0),
+    0
+  );
 
-  const categoryData = transactions
-    .filter((t) => t.type === "expense" && t.category)
+  const categoryData = currentMonthExpenseTxs
+    .filter((t) => t.category)
     .reduce((acc, t) => {
       acc[t.category] = (acc[t.category] || 0) + (t.amount || 0);
       return acc;
     }, {});
 
-  const pieData = Object.entries(categoryData).map(([name, value]) => ({
-    name,
-    value,
-  }));
-  
-  // Major palette: rich Violet, Red, Green, Black, White
-  const COLORS = ["#8B5CF6", "#EF4444", "#7C3AED", "#DC2626", "#A78BFA", "#F87171", "#6D28D9", "#B91C1C"];
+  const pieData = Object.entries(categoryData)
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
 
-  const formatShortValue = (val) => {
-    if (!val || val === 0) return "";
-    if (val >= 10000000) return `${(val / 10000000).toFixed(1)}Cr`;
-    if (val >= 100000) return `${(val / 100000).toFixed(1)}L`;
-    if (val >= 1000) {
-      const k = val / 1000;
-      return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)}K`;
-    }
-    return `${Math.round(val)}`;
-  };
-
-  const renderAdaptiveBarLabel = (barColor) => (props) => {
-    const { x = 0, y = 0, width = 0, height = 0, value = 0 } = props;
-    const displayVal = value > 0 ? `${currencySymbol}${formatShortValue(value)}` : `${currencySymbol}0`;
-    const fitsInside = height >= 34;
-    const baseFont = Math.min(15, Math.max(10, Math.round(width * 0.17)));
-    const approxTextWidth = displayVal.length * baseFont * 0.62;
-    const fontSize =
-      approxTextWidth > width - 10
-        ? Math.max(9, Math.floor(((width - 10) / (displayVal.length * 0.62))))
-        : baseFont;
-
-    if (fitsInside) {
-      return (
-        <text
-          x={x + width / 2}
-          y={y + height / 2}
-          fill="#FFFFFF"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={fontSize}
-          fontWeight={800}
-        >
-          {displayVal}
-        </text>
-      );
-    }
-
-    const pillFontSize = Math.min(13, fontSize);
-    const pillWidth = Math.min(width, Math.max(44, displayVal.length * pillFontSize * 0.68 + 14));
-    const pillHeight = 22;
-    const pillX = x + (width - pillWidth) / 2;
-    const pillY = Math.max(2, y - pillHeight - 6);
-
-    return (
-      <g>
-        <rect
-          x={pillX}
-          y={pillY}
-          width={pillWidth}
-          height={pillHeight}
-          rx={7}
-          ry={7}
-          fill={barColor}
-          fillOpacity={value > 0 ? 1 : 0.7}
-        />
-        <text
-          x={x + width / 2}
-          y={pillY + pillHeight / 2}
-          fill="#FFFFFF"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={pillFontSize}
-          fontWeight={800}
-        >
-          {displayVal}
-        </text>
-      </g>
-    );
-  };
+  const COLORS = CATEGORY_CHART_COLORS;
 
   if (loading) {
     return (
@@ -355,10 +253,10 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <TrendingUp className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Income (30d)</span>
+              <span className="text-xs md:text-sm opacity-80">Income ({currentMonthShort})</span>
             </div>
             <p className="text-2xl md:text-3xl font-bold">+{currencySymbol}{totalIncome.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {recentTransactions.filter(t => t.type === 'income').length} transactions</p>
+            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {currentMonthIncomeTxs.length} transactions</p>
           </motion.div>
 
           <motion.div
@@ -372,10 +270,10 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <TrendingDown className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Expense (30d)</span>
+              <span className="text-xs md:text-sm opacity-80">Expense ({currentMonthShort})</span>
             </div>
             <p className="text-2xl md:text-3xl font-bold">-{currencySymbol}{totalExpense.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {recentTransactions.filter(t => t.type === 'expense').length} transactions</p>
+            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {currentMonthExpenseTxs.length} transactions</p>
           </motion.div>
         </div>
 
@@ -418,68 +316,86 @@ const Dashboard = () => {
         </motion.div>
 
         {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Monthly Chart */}
-          {monthlyData.length > 0 && (
+        {(transactions.length > 0 || pieData.length > 0) && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            {/* Monthly Chart (Current Month; click to compare previous & future months) */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.5 }}
-              className="bg-white rounded-2xl shadow-lg p-6"
+              whileHover={{ y: -2 }}
+              onClick={() => setShowMonthlySummaryModal(true)}
+              className="bg-white rounded-2xl shadow-lg p-6 cursor-pointer hover:shadow-xl transition-shadow"
             >
-              <div className="mb-4">
-                <h2 className="text-xl font-bold text-gray-800">{currentMonthTitle} Summary</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Monthly cash flow comparison</p>
+              <div className="mb-4 flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-800">{currentMonthTitle} Summary</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Monthly cash flow · Click to view history
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-gray-400 shrink-0 mt-1" />
               </div>
-              <ResponsiveContainer width="100%" height={340}>
-                <BarChart data={monthlyData} barGap={28} margin={{ top: 34, right: 16, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#E2E8F0' }} />
-                  <YAxis tickLine={false} axisLine={{ stroke: '#E2E8F0' }} tickFormatter={formatShortValue} />
-                  <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString('en-IN')}`} />
-                  <Legend />
-                  <Bar dataKey="income" name="Income" fill="#10B981" radius={[12, 12, 0, 0]} barSize={90} maxBarSize={110}>
-                    <LabelList dataKey="income" content={renderAdaptiveBarLabel("#10B981")} />
-                  </Bar>
-                  <Bar dataKey="expense" name="Expense" fill="#EF4444" radius={[12, 12, 0, 0]} barSize={90} maxBarSize={110}>
-                    <LabelList dataKey="expense" content={renderAdaptiveBarLabel("#EF4444")} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <MonthlySummaryChart
+                monthShort={currentMonthShort}
+                income={totalIncome}
+                expense={totalExpense}
+                currencySymbol={currencySymbol}
+                height={340}
+              />
             </motion.div>
-          )}
 
-          {/* Category Spending */}
-          {pieData.length > 0 && (
+            {/* Category Spending (Current Month; click to browse previous months) */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.6 }}
-              className="bg-white rounded-2xl shadow-lg p-6"
+              whileHover={{ y: -2 }}
+              onClick={() => setShowCategoryModal(true)}
+              className="bg-white rounded-2xl shadow-lg p-6 cursor-pointer hover:shadow-xl transition-shadow"
             >
-              <h2 className="text-xl font-bold text-gray-800 mb-4">Spending by Category</h2>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {pieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString('en-IN')}`} />
-                </PieChart>
-              </ResponsiveContainer>
+              <div className="mb-4 flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-800">Spending by Category</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {currentMonthTitle} · Click to view history
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-gray-400 shrink-0 mt-1" />
+              </div>
+              {pieData.length === 0 ? (
+                <div className="h-[300px] flex flex-col items-center justify-center bg-gray-50 rounded-xl border border-gray-100 text-center px-4">
+                  <p className="text-sm font-semibold text-gray-600">
+                    No spending recorded in {currentMonthTitle}
+                  </p>
+                  <p className="text-xs text-gray-400 mt-1">
+                    Click to view previous months' spending
+                  </p>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString('en-IN')}`} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </motion.div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Accounts Summary */}
         <motion.div
@@ -511,7 +427,8 @@ const Dashboard = () => {
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ delay: index * 0.1 }}
                   whileHover={{ y: -5 }}
-                  className="border border-gray-200 rounded-xl p-4 hover:shadow-xl transition-all duration-300"
+                  onClick={() => setSelectedDetailAccount(account)}
+                  className="border border-gray-200 rounded-xl p-4 hover:shadow-xl transition-all duration-300 cursor-pointer"
                 >
                   <div className="flex justify-between items-start mb-3">
                     <div>
@@ -582,6 +499,37 @@ const Dashboard = () => {
         transactions={transactions}
         accounts={accounts}
       />
+
+      {/* Category Spending Month-Swipe Modal */}
+      {showCategoryModal && (
+        <CategorySpendingModal
+          isOpen={showCategoryModal}
+          onClose={() => setShowCategoryModal(false)}
+          transactions={transactions}
+          currencySymbol={currencySymbol}
+        />
+      )}
+
+      {/* Monthly Summary Month-Swipe Modal */}
+      {showMonthlySummaryModal && (
+        <MonthlySummaryModal
+          isOpen={showMonthlySummaryModal}
+          onClose={() => setShowMonthlySummaryModal(false)}
+          transactions={transactions}
+          currencySymbol={currencySymbol}
+        />
+      )}
+
+      {/* Account Detail Modal */}
+      {selectedDetailAccount && (
+        <AccountDetailModal
+          account={selectedDetailAccount}
+          isOpen={Boolean(selectedDetailAccount)}
+          onClose={() => setSelectedDetailAccount(null)}
+          transactions={transactions}
+          currencySymbol={currencySymbol}
+        />
+      )}
     </div>
   );
 };

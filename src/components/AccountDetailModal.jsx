@@ -23,63 +23,12 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { getAccountBalanceHistory, isInitialBalanceTx } from "../utils/budgetHelpers";
 
-/**
- * Calculates chronological account balance history.
- * Past is on the LEFT edge; current balance is on the RIGHT edge.
- */
-export const getAccountBalanceHistory = (accountId, currentBalance, transactions = []) => {
-  const accountTransactions = transactions.filter(
-    (t) => t.fromAccountId === accountId || t.toAccountId === accountId
-  );
-
-  if (!accountTransactions || accountTransactions.length === 0) {
-    const pastDate = new Date();
-    pastDate.setDate(pastDate.getDate() - 30);
-    return [
-      { date: pastDate, balance: currentBalance },
-      { date: new Date(), balance: currentBalance },
-    ];
-  }
-
-  // Sort descending (newest first) to step backward in time from currentBalance
-  const sortedDesc = [...accountTransactions].sort(
-    (a, b) => new Date(b.date) - new Date(a.date)
-  );
-
-  const points = [{ date: new Date(), balance: currentBalance }];
-  let runningBalance = currentBalance;
-
-  sortedDesc.forEach((t) => {
-    // Stepping backward:
-    // If transaction added money (income or transfer into account),
-    // balance before transaction was lower.
-    if (t.type === "income" || t.toAccountId === accountId) {
-      runningBalance -= t.amount;
-    }
-    // If transaction removed money (expense or transfer out of account),
-    // balance before transaction was higher.
-    else if (t.type === "expense" || t.fromAccountId === accountId) {
-      runningBalance += t.amount;
-    }
-    points.push({ date: new Date(t.date), balance: runningBalance });
-  });
-
-  // Reverse so points are chronological:
-  // points[0] = OLDEST past point (left edge)
-  // points[last] = TODAY / CURRENT value (right edge)
-  const chronological = points.reverse();
-
-  if (chronological.length === 1) {
-    const pastDate = new Date(chronological[0].date);
-    pastDate.setDate(pastDate.getDate() - 7);
-    return [
-      { date: pastDate, balance: chronological[0].balance },
-      chronological[0],
-    ];
-  }
-
-  return chronological.slice(-30);
+const AccountIcon = ({ type }) => {
+  if (type === "bank") return <Building className="w-6 h-6 text-violet-600" />;
+  if (type === "credit_card") return <CreditCard className="w-6 h-6 text-violet-600" />;
+  return <Wallet className="w-6 h-6 text-violet-600" />;
 };
 
 const AccountDetailModal = ({
@@ -91,52 +40,30 @@ const AccountDetailModal = ({
   onEdit,
   onDelete,
 }) => {
-  const touchStartY = useRef(null);
+  const touchStart = useRef(null);
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date());
 
   if (!isOpen || !account) return null;
 
   const handleTouchStart = (e) => {
-    touchStartY.current = e.targetTouches[0].clientY;
+    touchStart.current = {
+      x: e.targetTouches[0].clientX,
+      y: e.targetTouches[0].clientY,
+    };
   };
 
   const handleTouchEnd = (e) => {
-    if (touchStartY.current === null) return;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-    if (deltaY > 60) {
+    if (!touchStart.current) return;
+    const dx = e.changedTouches[0].clientX - touchStart.current.x;
+    const dy = e.changedTouches[0].clientY - touchStart.current.y;
+    if (Math.abs(dy) > Math.abs(dx) && dy > 60) {
       onClose();
+    } else if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+      if (dx > 0) prevMonth();
+      else nextMonth();
     }
-    touchStartY.current = null;
+    touchStart.current = null;
   };
-
-  const getAccountIcon = (type) => {
-    switch (type) {
-      case "bank":
-        return Building;
-      case "credit_card":
-        return CreditCard;
-      default:
-        return Wallet;
-    }
-  };
-
-  const Icon = getAccountIcon(account.type);
-
-  const isInitialBalanceTx = (t) => {
-    if (!t) return false;
-    const desc = (t.description || "").toLowerCase().trim();
-    const cat = (t.category || "").toLowerCase().trim();
-    return (
-      cat === "initial balance" ||
-      cat === "opening balance" ||
-      desc.includes("initial balance") ||
-      desc.includes("opening balance") ||
-      desc === "initial account balance" ||
-      desc === "initial value" ||
-      desc === "account initial balance"
-    );
-  };
-
-  const [selectedMonth, setSelectedMonth] = useState(new Date());
 
   const prevMonth = () => {
     setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -150,9 +77,10 @@ const AccountDetailModal = ({
     setSelectedMonth(new Date());
   };
 
+  const now = new Date();
   const isCurrentMonth =
-    selectedMonth.getFullYear() === new Date().getFullYear() &&
-    selectedMonth.getMonth() === new Date().getMonth();
+    selectedMonth.getFullYear() === now.getFullYear() &&
+    selectedMonth.getMonth() === now.getMonth();
 
   const isSameMonth = (d1, d2) =>
     d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth();
@@ -194,7 +122,8 @@ const AccountDetailModal = ({
   const balanceHistory = getAccountBalanceHistory(
     account.id,
     account.balance || 0,
-    transactions
+    transactions,
+    selectedMonth
   );
 
   return (
@@ -217,7 +146,7 @@ const AccountDetailModal = ({
         <div className="flex items-start justify-between pb-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-2xl flex items-center justify-center shrink-0">
-              <Icon className="w-6 h-6 text-violet-600" />
+              <AccountIcon type={account.type} />
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-800">
@@ -254,28 +183,34 @@ const AccountDetailModal = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                onClose();
-                if (onEdit) onEdit(account.id);
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl transition border border-violet-200"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              Edit Account
-            </button>
-            <button
-              onClick={() => {
-                onClose();
-                if (onDelete) onDelete(account.id);
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Account
-            </button>
-          </div>
+          {(onEdit || onDelete) && (
+            <div className="flex items-center gap-2">
+              {onEdit && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onEdit(account.id);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl transition border border-violet-200"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                  Edit Account
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onDelete(account.id);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Account
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Month Navigator Header (Arrows, Month Name, Jump to Current Month) */}
@@ -350,15 +285,17 @@ const AccountDetailModal = ({
           </div>
         </div>
 
-        {/* Balance Trend Graph */}
+        {/* Balance Trend Graph (Day-by-Day ending on Today at Right Edge) */}
         <div className="py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold text-gray-700 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-purple-600" />
-              Balance Trend (Past → Current)
+              Balance Trend ({format(selectedMonth, "MMM yyyy")})
             </h4>
             <span className="text-[11px] text-gray-400 font-medium">
-              Current at right edge
+              {isCurrentMonth
+                ? `Today (${format(now, "MMM d")}) at right`
+                : `${format(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0), "MMM d")} at right`}
             </span>
           </div>
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../models/account_model.dart';
 import '../models/transaction_model.dart';
 import '../providers/budget_provider.dart';
@@ -28,17 +29,19 @@ class DashboardDetailSheet extends StatelessWidget {
     required List<TransactionModel> transactions,
     String currencySymbol = '₹',
   }) {
+    final now = DateTime.now();
+    final monthLabel = DateFormat('MMMM yyyy').format(now);
     String title = 'Details';
     String subtitle = '';
     Color themeColor = AppColors.primaryIndigo;
 
     if (mode == 'income') {
       title = 'Income History';
-      subtitle = 'Earnings and incoming deposits';
+      subtitle = '$monthLabel · Earnings and incoming deposits';
       themeColor = AppColors.incomeGreen;
     } else if (mode == 'expense') {
       title = 'Expense History';
-      subtitle = 'Purchases and outgoing expenses';
+      subtitle = '$monthLabel · Purchases and outgoing expenses';
       themeColor = AppColors.expenseRed;
     } else {
       title = 'All Accounts';
@@ -153,7 +156,11 @@ class DashboardDetailSheet extends StatelessWidget {
       );
     }
 
+    final now = DateTime.now();
+    final monthLabel = DateFormat('MMMM yyyy').format(now);
     final filtered = transactions.where((t) {
+      final isThisMonth = t.date.year == now.year && t.date.month == now.month;
+      if (!isThisMonth) return false;
       if (mode == 'income') {
         return t.type == 'income' && !BudgetProvider.isInitialBalanceTx(t);
       }
@@ -165,7 +172,7 @@ class DashboardDetailSheet extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 36),
         alignment: Alignment.center,
         child: Text(
-          'No ${mode == 'income' ? 'income' : 'expense'} transactions found.',
+          'No ${mode == 'income' ? 'income' : 'expense'} transactions found in $monthLabel.',
           style: TextStyle(fontSize: 14, color: textSubtitle),
         ),
       );
