@@ -324,14 +324,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 height: 44,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: _showFilters || budget.hasActiveFilters
-                      ? AppColors.primaryIndigo.withOpacity(0.12)
-                      : inputBg,
+                  gradient: _showFilters ? AppColors.primaryGradient : null,
+                  color: _showFilters ? null : inputBg,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: _showFilters || budget.hasActiveFilters
-                        ? AppColors.primaryIndigo
-                        : cardBorder,
+                    color: _showFilters
+                        ? AppColors.primaryPurple
+                        : (budget.hasActiveFilters
+                            ? AppColors.primaryPurple.withValues(alpha: 0.5)
+                            : cardBorder),
                   ),
                 ),
                 child: Row(
@@ -339,8 +340,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     Icon(
                       Icons.filter_list_rounded,
                       size: 20,
-                      color: _showFilters || budget.hasActiveFilters
-                          ? AppColors.primaryIndigo
+                      color: _showFilters
+                          ? Colors.white
                           : (isDark ? Colors.grey.shade400 : Colors.grey.shade700),
                     ),
                     const SizedBox(width: 4),
@@ -349,11 +350,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _showFilters || budget.hasActiveFilters
-                            ? AppColors.primaryIndigo
+                        color: _showFilters
+                            ? Colors.white
                             : (isDark ? Colors.grey.shade300 : Colors.grey.shade700),
                       ),
                     ),
+                    if (!_showFilters && budget.hasActiveFilters) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryPurple,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

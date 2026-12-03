@@ -327,6 +327,7 @@ class _AccountDetailSheetState extends State<AccountDetailSheet> {
         MonthSwipeContainer(
           selectedMonth: _selectedMonth,
           backgroundColor: sheetBg,
+          minHeightReservedAbove: 225.0,
           onMonthChanged: (newMonth) {
             setState(() => _selectedMonth = newMonth);
           },

@@ -12,13 +12,28 @@ import '../../widgets/add_account_sheet.dart';
 import '../../widgets/add_transaction_sheet.dart';
 import '../../widgets/transfer_sheet.dart';
 import '../../widgets/dashboard_detail_sheet.dart';
+import '../../widgets/month_swipe_container.dart';
 import '../../widgets/account_detail_sheet.dart';
 import '../../widgets/edit_account_sheet.dart';
 import '../../widgets/category_spending_sheet.dart';
 import '../../widgets/monthly_summary_sheet.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  late DateTime _statsMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _statsMonth = DateTime(now.year, now.month);
+  }
 
   void _showAddTransaction(BuildContext context, String type) {
     final budget = context.read<BudgetProvider>();
@@ -90,7 +105,11 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  void _showDetailSheet(BuildContext context, String mode) {
+  void _showDetailSheet(
+    BuildContext context,
+    String mode, {
+    DateTime? initialMonth,
+  }) {
     final budget = context.read<BudgetProvider>();
     DashboardDetailSheet.show(
       context: context,
@@ -98,6 +117,7 @@ class DashboardScreen extends StatelessWidget {
       accounts: budget.accounts,
       transactions: budget.transactions,
       currencySymbol: context.read<AuthProvider>().currencySymbol,
+      initialMonth: initialMonth,
     );
   }
 
@@ -154,17 +174,23 @@ class DashboardScreen extends StatelessWidget {
         : 'User';
 
     final now = DateTime.now();
-    final currentMonthShort = DateFormat('MMM').format(now);
     final totalBalance = budget.totalBalance;
     final totalIncome = budget.thisMonthIncome;
     final totalExpense = budget.thisMonthExpense;
     final accounts = budget.accounts;
     final transactions = budget.transactions;
 
-    final incomeCount = budget.thisMonthIncomeCount;
-    final expenseCount = budget.thisMonthExpenseCount;
-
     final categoryData = budget.currentMonthCategorySpending;
+
+    final isStatsCurrentMonth =
+        _statsMonth.year == now.year && _statsMonth.month == now.month;
+
+    String formatCardMonth(DateTime m) {
+      final abbr = DateFormat('MMM').format(m);
+      return m.year == now.year
+          ? abbr
+          : '$abbr \'${(m.year % 100).toString().padLeft(2, '0')}';
+    }
 
     return RefreshIndicator(
       color: AppColors.primaryIndigo,
@@ -241,30 +267,147 @@ class DashboardScreen extends StatelessWidget {
               onTap: () => _showDetailSheet(context, 'accounts'),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: StatCard(
-                    title: 'Income ($currentMonthShort)',
-                    amountText: '+${CurrencyFormatter.format(totalIncome, symbol: currency)}',
-                    subtitle: 'From $incomeCount txns',
-                    icon: Icons.trending_up_rounded,
-                    gradient: AppColors.incomeCardGradient,
-                    onTap: () => _showDetailSheet(context, 'income'),
+            if (!isStatsCurrentMonth) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        onTap: () => setState(() {
+                          _statsMonth = DateTime(
+                            _statsMonth.year,
+                            _statsMonth.month - 1,
+                          );
+                        }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.chevron_left_rounded,
+                            size: 18,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        DateFormat('MMMM yyyy').format(_statsMonth),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondaryColor,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => setState(() {
+                          _statsMonth = DateTime(
+                            _statsMonth.year,
+                            _statsMonth.month + 1,
+                          );
+                        }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: textSecondaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: StatCard(
-                    title: 'Expense ($currentMonthShort)',
-                    amountText: '-${CurrencyFormatter.format(totalExpense, symbol: currency)}',
-                    subtitle: 'From $expenseCount txns',
-                    icon: Icons.trending_down_rounded,
-                    gradient: AppColors.expenseCardGradient,
-                    onTap: () => _showDetailSheet(context, 'expense'),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _statsMonth = DateTime(now.year, now.month);
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryPurple.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'Jump to Current Month',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryPurple,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            MonthSwipeContainer(
+              selectedMonth: _statsMonth,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              onMonthChanged: (m) => setState(() => _statsMonth = m),
+              builder: (ctx, month) {
+                final monthTxs = transactions.where(
+                  (t) =>
+                      t.date.year == month.year && t.date.month == month.month,
+                );
+                final monthIncomeTxs = monthTxs
+                    .where((t) =>
+                        t.type == 'income' &&
+                        !BudgetProvider.isInitialBalanceTx(t))
+                    .toList();
+                final monthExpenseTxs =
+                    monthTxs.where((t) => t.type == 'expense').toList();
+                final mIncome =
+                    monthIncomeTxs.fold(0.0, (sum, t) => sum + t.amount);
+                final mExpense =
+                    monthExpenseTxs.fold(0.0, (sum, t) => sum + t.amount);
+                final mLabel = formatCardMonth(month);
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: StatCard(
+                          title: 'Income ($mLabel)',
+                          amountText:
+                              '+${CurrencyFormatter.format(mIncome, symbol: currency)}',
+                          subtitle: 'From ${monthIncomeTxs.length} txns',
+                          icon: Icons.trending_up_rounded,
+                          gradient: AppColors.incomeCardGradient,
+                          onTap: () => _showDetailSheet(
+                            context,
+                            'income',
+                            initialMonth: month,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: StatCard(
+                          title: 'Expense ($mLabel)',
+                          amountText:
+                              '-${CurrencyFormatter.format(mExpense, symbol: currency)}',
+                          subtitle: 'From ${monthExpenseTxs.length} txns',
+                          icon: Icons.trending_down_rounded,
+                          gradient: AppColors.expenseCardGradient,
+                          onTap: () => _showDetailSheet(
+                            context,
+                            'expense',
+                            initialMonth: month,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 20),
 

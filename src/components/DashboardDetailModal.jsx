@@ -9,6 +9,7 @@ import {
   Wallet,
   ArrowRight,
   ChevronLeft,
+  ChevronRight,
   Building,
   CreditCard,
   ArrowUpRight,
@@ -134,21 +135,47 @@ const DashboardDetailModal = ({
   mode,
   transactions,
   accounts,
+  initialMonth = null,
 }) => {
   const { currencySymbol } = useAuth();
   const touchStartY = useRef(null);
+  const touchStartX = useRef(null);
+  const now = new Date();
+  const seedDate = initialMonth || now;
+  const seedKey = `${isOpen}-${mode}-${seedDate.getFullYear()}-${seedDate.getMonth()}`;
+
   // When inside "accounts" mode, user can drill into a specific account
   const [selectedAccount, setSelectedAccount] = useState(null);
+  const [lastSeedKey, setLastSeedKey] = useState(seedKey);
+  const [selectedMonth, setSelectedMonth] = useState(
+    () => new Date(seedDate.getFullYear(), seedDate.getMonth(), 1)
+  );
+
+  if (seedKey !== lastSeedKey) {
+    setLastSeedKey(seedKey);
+    if (isOpen) {
+      setSelectedMonth(new Date(seedDate.getFullYear(), seedDate.getMonth(), 1));
+    }
+  }
 
   const getAccountName = (accountId) => {
     const acc = accounts.find((a) => a.id === accountId);
     return acc ? acc.name : "N/A";
   };
 
-  const now = new Date();
-  const currentMonthLabel = format(now, "MMMM yyyy");
+  const isCurrentMonth =
+    selectedMonth.getFullYear() === now.getFullYear() &&
+    selectedMonth.getMonth() === now.getMonth();
+  const selectedMonthLabel = format(selectedMonth, "MMMM yyyy");
 
-  // Compute what to display (income/expense match Dashboard's current month cards)
+  const goToPrevMonth = () =>
+    setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  const goToNextMonth = () =>
+    setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  const goToCurrentMonth = () =>
+    setSelectedMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+
+  // Compute what to display (income/expense support browsing months)
   const filteredTx =
     mode === "accounts"
       ? selectedAccount
@@ -159,7 +186,7 @@ const DashboardDetailModal = ({
           )
         : []
       : transactions.filter((t) => {
-          if (!isTransactionInMonth(t, now)) return false;
+          if (!isTransactionInMonth(t, selectedMonth)) return false;
           if (mode === "income") {
             return t.type === "income" && !isInitialBalanceTx(t);
           }
@@ -172,17 +199,17 @@ const DashboardDetailModal = ({
   const config = {
     income: {
       title: "Income History",
-      subtitle: `${currentMonthLabel} · ${filteredTx.length} income transactions`,
+      subtitle: `${selectedMonthLabel} · ${filteredTx.length} income transactions`,
       gradient: "from-green-500 to-emerald-600",
       icon: TrendingUp,
-      label: `Total Income (${format(now, "MMM")})`,
+      label: `Total Income (${format(selectedMonth, "MMM yyyy")})`,
     },
     expense: {
       title: "Expense History",
-      subtitle: `${currentMonthLabel} · ${filteredTx.length} expense transactions`,
+      subtitle: `${selectedMonthLabel} · ${filteredTx.length} expense transactions`,
       gradient: "from-red-500 to-rose-600",
       icon: TrendingDown,
-      label: `Total Spent (${format(now, "MMM")})`,
+      label: `Total Spent (${format(selectedMonth, "MMM yyyy")})`,
     },
     accounts: {
       title: selectedAccount ? selectedAccount.name : "All Accounts",
@@ -226,14 +253,28 @@ const DashboardDetailModal = ({
             transition={{ type: "spring", stiffness: 280, damping: 32 }}
             onTouchStart={(e) => {
               touchStartY.current = e.touches[0].clientY;
+              touchStartX.current = e.touches[0].clientX;
             }}
             onTouchEnd={(e) => {
-              if (touchStartY.current === null) return;
-              const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-              if (deltaY > 60) {
-                handleClose();
+              if (touchStartY.current !== null && touchStartX.current !== null) {
+                const deltaY = e.changedTouches[0].clientY - touchStartY.current;
+                const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+                if (
+                  mode !== "accounts" &&
+                  Math.abs(deltaX) > 55 &&
+                  Math.abs(deltaX) > Math.abs(deltaY) * 1.2
+                ) {
+                  if (deltaX > 0) {
+                    goToPrevMonth();
+                  } else {
+                    goToNextMonth();
+                  }
+                } else if (deltaY > 60 && Math.abs(deltaY) > Math.abs(deltaX)) {
+                  handleClose();
+                }
               }
               touchStartY.current = null;
+              touchStartX.current = null;
             }}
             className="fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col bg-gray-50 rounded-t-3xl overflow-hidden shadow-2xl"
           >
@@ -272,6 +313,37 @@ const DashboardDetailModal = ({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {/* Month Selector for income/expense */}
+              {mode !== "accounts" && (
+                <div className="flex items-center justify-between bg-white/15 rounded-xl px-3 py-2 mb-3">
+                  <button
+                    onClick={goToPrevMonth}
+                    className="p-1.5 rounded-lg hover:bg-white/20 transition"
+                    title="Previous Month"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={goToCurrentMonth}
+                    className="flex flex-col items-center px-3 py-0.5 rounded-lg hover:bg-white/10 transition"
+                  >
+                    <span className="text-sm font-bold">{selectedMonthLabel}</span>
+                    {!isCurrentMonth && (
+                      <span className="text-[11px] opacity-90 underline">
+                        Jump to Current Month
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    onClick={goToNextMonth}
+                    className="p-1.5 rounded-lg hover:bg-white/20 transition"
+                    title="Next Month"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
 
               {/* Summary stat */}
               <div className="bg-white/15 rounded-2xl px-5 py-4">

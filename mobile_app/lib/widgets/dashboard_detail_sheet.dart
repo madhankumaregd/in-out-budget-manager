@@ -6,13 +6,16 @@ import '../providers/budget_provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../core/utils/date_formatter.dart';
+import 'month_navigator_bar.dart';
+import 'month_swipe_container.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
-class DashboardDetailSheet extends StatelessWidget {
+class DashboardDetailSheet extends StatefulWidget {
   final String mode; // 'income' | 'expense' | 'accounts'
   final List<AccountModel> accounts;
   final List<TransactionModel> transactions;
   final String currencySymbol;
+  final DateTime? initialMonth;
 
   const DashboardDetailSheet({
     super.key,
@@ -20,6 +23,7 @@ class DashboardDetailSheet extends StatelessWidget {
     required this.accounts,
     required this.transactions,
     this.currencySymbol = '₹',
+    this.initialMonth,
   });
 
   static void show({
@@ -28,20 +32,19 @@ class DashboardDetailSheet extends StatelessWidget {
     required List<AccountModel> accounts,
     required List<TransactionModel> transactions,
     String currencySymbol = '₹',
+    DateTime? initialMonth,
   }) {
-    final now = DateTime.now();
-    final monthLabel = DateFormat('MMMM yyyy').format(now);
     String title = 'Details';
     String subtitle = '';
     Color themeColor = AppColors.primaryIndigo;
 
     if (mode == 'income') {
       title = 'Income History';
-      subtitle = '$monthLabel · Earnings and incoming deposits';
+      subtitle = 'Earnings and incoming deposits · Swipe for months';
       themeColor = AppColors.incomeGreen;
     } else if (mode == 'expense') {
       title = 'Expense History';
-      subtitle = '$monthLabel · Purchases and outgoing expenses';
+      subtitle = 'Purchases and outgoing expenses · Swipe for months';
       themeColor = AppColors.expenseRed;
     } else {
       title = 'All Accounts';
@@ -57,7 +60,7 @@ class DashboardDetailSheet extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: themeColor.withOpacity(0.12),
+          color: themeColor.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(
@@ -75,13 +78,48 @@ class DashboardDetailSheet extends StatelessWidget {
         accounts: accounts,
         transactions: transactions,
         currencySymbol: currencySymbol,
+        initialMonth: initialMonth,
       ),
     );
   }
 
   @override
+  State<DashboardDetailSheet> createState() => _DashboardDetailSheetState();
+}
+
+class _DashboardDetailSheetState extends State<DashboardDetailSheet> {
+  late DateTime _selectedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final seed = widget.initialMonth ?? DateTime.now();
+    _selectedMonth = DateTime(seed.year, seed.month);
+  }
+
+  void _goToPrevMonth() {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
+    });
+  }
+
+  void _goToNextMonth() {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1);
+    });
+  }
+
+  void _goToCurrentMonth() {
+    final now = DateTime.now();
+    setState(() {
+      _selectedMonth = DateTime(now.year, now.month);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF0F172A) : Colors.white;
     final itemBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
     final itemBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textTitle = isDark ? Colors.white : AppColors.textPrimary;
@@ -90,10 +128,10 @@ class DashboardDetailSheet extends StatelessWidget {
         ? const Color(0xFF312E81).withValues(alpha: 0.6)
         : const Color(0xFFEEF2FF);
 
-    if (mode == 'accounts') {
+    if (widget.mode == 'accounts') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: accounts.map((acc) {
+        children: widget.accounts.map((acc) {
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(16),
@@ -142,7 +180,7 @@ class DashboardDetailSheet extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  CurrencyFormatter.format(acc.balance, symbol: currencySymbol),
+                  CurrencyFormatter.format(acc.balance, symbol: widget.currencySymbol),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -156,29 +194,65 @@ class DashboardDetailSheet extends StatelessWidget {
       );
     }
 
-    final now = DateTime.now();
-    final monthLabel = DateFormat('MMMM yyyy').format(now);
-    final filtered = transactions.where((t) {
-      final isThisMonth = t.date.year == now.year && t.date.month == now.month;
-      if (!isThisMonth) return false;
-      if (mode == 'income') {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MonthNavigatorBar(
+          selectedMonth: _selectedMonth,
+          onPrevMonth: _goToPrevMonth,
+          onNextMonth: _goToNextMonth,
+          onJumpToCurrentMonth: _goToCurrentMonth,
+        ),
+        const SizedBox(height: 14),
+        MonthSwipeContainer(
+          selectedMonth: _selectedMonth,
+          backgroundColor: sheetBg,
+          onMonthChanged: (m) => setState(() => _selectedMonth = m),
+          builder: (ctx, month) => _buildMonthBody(
+            month: month,
+            isDark: isDark,
+            itemBg: itemBg,
+            itemBorder: itemBorder,
+            textTitle: textTitle,
+            textSubtitle: textSubtitle,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMonthBody({
+    required DateTime month,
+    required bool isDark,
+    required Color itemBg,
+    required Color itemBorder,
+    required Color textTitle,
+    required Color textSubtitle,
+  }) {
+    final monthLabel = DateFormat('MMMM yyyy').format(month);
+    final filtered = widget.transactions.where((t) {
+      final inMonth = t.date.year == month.year && t.date.month == month.month;
+      if (!inMonth) return false;
+      if (widget.mode == 'income') {
         return t.type == 'income' && !BudgetProvider.isInitialBalanceTx(t);
       }
-      return t.type == mode;
-    }).toList();
+      return t.type == widget.mode;
+    }).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
 
     if (filtered.isEmpty) {
       return Container(
-        padding: const EdgeInsets.symmetric(vertical: 36),
+        padding: const EdgeInsets.symmetric(vertical: 48),
         alignment: Alignment.center,
         child: Text(
-          'No ${mode == 'income' ? 'income' : 'expense'} transactions found in $monthLabel.',
+          'No ${widget.mode == 'income' ? 'income' : 'expense'} transactions found in $monthLabel.',
+          textAlign: TextAlign.center,
           style: TextStyle(fontSize: 14, color: textSubtitle),
         ),
       );
     }
 
-    final isIncome = mode == 'income';
+    final isIncome = widget.mode == 'income';
     final total = filtered.fold(0.0, (sum, t) => sum + t.amount);
     final bannerBg = isDark
         ? (isIncome
@@ -215,7 +289,7 @@ class DashboardDetailSheet extends StatelessWidget {
                 ),
               ),
               Text(
-                '${isIncome ? '+' : '−'}${CurrencyFormatter.format(total, symbol: currencySymbol)}',
+                '${isIncome ? '+' : '−'}${CurrencyFormatter.format(total, symbol: widget.currencySymbol)}',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -261,7 +335,7 @@ class DashboardDetailSheet extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${isIncome ? '+' : '−'}${CurrencyFormatter.format(t.amount, symbol: currencySymbol)}',
+                  '${isIncome ? '+' : '−'}${CurrencyFormatter.format(t.amount, symbol: widget.currencySymbol)}',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,

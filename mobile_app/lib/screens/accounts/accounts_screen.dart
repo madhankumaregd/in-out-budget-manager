@@ -167,6 +167,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   void _confirmLogout(BuildContext context) {
     showDialog(
       context: context,
+      useRootNavigator: false,
       builder: (ctx) => ConfirmDialog(
         title: 'Sign Out?',
         message: 'Are you sure you want to end your current session?',
@@ -175,7 +176,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
         onConfirm: () async {
           await context.read<AuthProvider>().signOut();
           if (!context.mounted) return;
-          Navigator.pushReplacementNamed(context, '/login');
+          Navigator.of(context, rootNavigator: true)
+              .pushReplacementNamed('/login');
         },
       ),
     );

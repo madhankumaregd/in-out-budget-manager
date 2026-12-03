@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
@@ -6,10 +6,7 @@ import {
   LayoutDashboard,
   History,
   Wallet,
-  LogOut,
   User,
-  ChevronDown,
-  Settings,
   Menu,
   X,
   Shield,
@@ -17,48 +14,16 @@ import {
 import NotificationDropdown from "./NotificationDropdown";
 
 const Navigation = () => {
-  const { logout, userProfile, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const dropdownRef = useRef(null);
 
   const navItems = [
     { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { path: "/transactions", label: "Transactions", icon: History },
     { path: "/accounts", label: "Accounts", icon: Wallet },
   ];
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsProfileOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleProfileClick = () => {
-    setIsProfileOpen(false); // Close dropdown first
-    navigate("/accounts"); // Then navigate to accounts page
-    // Small delay to ensure navigation completes before scrolling
-    setTimeout(() => {
-      const profileSection = document.getElementById("profile-section");
-      if (profileSection) {
-        profileSection.scrollIntoView({ behavior: "smooth" });
-      }
-    }, 100);
-  };
-
-  const handleLogout = async () => {
-    setIsProfileOpen(false);
-    await logout();
-    navigate("/login");
-  };
 
   return (
     <nav className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50">
@@ -120,79 +85,15 @@ const Navigation = () => {
           <div className="flex items-center space-x-2 md:space-x-4">
             <NotificationDropdown />
 
-            <div className="relative" ref={dropdownRef}>
-              <motion.button
+            <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className="flex items-center space-x-3 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
+              onClick={() => navigate("/accounts")}
+              title="Accounts & Profile"
+              className="w-9 h-9 bg-gradient-to-r from-violet-600 to-purple-600 rounded-full flex items-center justify-center shadow-sm cursor-pointer"
             >
-              <div className="w-8 h-8 bg-gradient-to-r from-violet-600 to-purple-600 rounded-full flex items-center justify-center">
-                <User className="w-4 h-4 text-white" />
-              </div>
-              <div className="text-left hidden sm:block">
-                <p className="text-sm font-medium text-gray-700">
-                  {userProfile?.displayName || "User"}
-                </p>
-                <p className="text-xs text-gray-500">
-                  {userProfile?.email?.split("@")[0]}
-                </p>
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${isProfileOpen ? "rotate-180" : ""}`}
-              />
+              <User className="w-4 h-4 text-white" />
             </motion.button>
-
-            <AnimatePresence>
-              {isProfileOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                  transition={{ duration: 0.2 }}
-                  className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl py-2 z-50 border border-gray-100"
-                >
-                  <div className="px-4 py-3 border-b border-gray-100">
-                    <p className="text-sm font-semibold text-gray-800">
-                      {userProfile?.displayName || "User"}
-                    </p>
-                    <p className="text-xs text-gray-500 truncate">
-                      {userProfile?.email}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={handleProfileClick}
-                    className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 flex items-center space-x-3 transition-colors"
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>Profile Settings</span>
-                  </button>
-
-                  {isAdmin && (
-                    <Link
-                      to="/in-out-manager"
-                      onClick={() => setIsProfileOpen(false)}
-                      className="w-full px-4 py-2.5 text-left text-sm text-purple-700 hover:bg-purple-50 flex items-center space-x-3 transition-colors font-medium"
-                    >
-                      <Shield className="w-4 h-4 text-purple-600" />
-                      <span>Admin Control Center</span>
-                    </Link>
-                  )}
-
-                  <hr className="my-1" />
-
-                  <button
-                    onClick={handleLogout}
-                    className="w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50 flex items-center space-x-3 transition-colors"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Logout</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
 
           {/* Mobile Menu Toggle */}
           <button

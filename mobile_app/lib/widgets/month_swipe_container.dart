@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'swipe_dismiss_bottom_sheet.dart';
 
 /// Ghost-free, real-time finger-tracking horizontal swipe container for switching
 /// between calendar months.
@@ -12,12 +13,18 @@ class MonthSwipeContainer extends StatefulWidget {
   final Widget Function(BuildContext context, DateTime month) builder;
   final Color backgroundColor;
 
+  /// Estimated height of siblings above this container inside a modal sheet
+  /// (e.g. MonthNavigatorBar + spacing) so the swipeable page stretches cleanly
+  /// down to the bottom of the sheet without creating empty un-swipeable space.
+  final double minHeightReservedAbove;
+
   const MonthSwipeContainer({
     super.key,
     required this.selectedMonth,
     required this.onMonthChanged,
     required this.builder,
     required this.backgroundColor,
+    this.minHeightReservedAbove = 80.0,
   });
 
   @override
@@ -184,6 +191,12 @@ class _MonthSwipeContainerState extends State<MonthSwipeContainer>
 
   @override
   Widget build(BuildContext context) {
+    final sheetScope = SheetViewportScope.maybeOf(context);
+    final double minPageHeight = sheetScope != null
+        ? (sheetScope.minContentHeight - widget.minHeightReservedAbove)
+            .clamp(220.0, double.infinity)
+        : 0.0;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewportWidth = constraints.maxWidth.isFinite && constraints.maxWidth > 0
@@ -199,20 +212,43 @@ class _MonthSwipeContainerState extends State<MonthSwipeContainer>
 
         double currentOffset;
         double adjacentOffset;
-        DateTime currentMonth;
+        DateTime currentMonth = widget.selectedMonth;
         DateTime? adjacentMonth = _incomingMonth;
 
         if (isProgrammaticSlideIn) {
           // widget.selectedMonth is sliding in from _animFromX -> 0; old (_incomingMonth) slides out 0 -> -_animFromX
-          currentMonth = widget.selectedMonth;
           currentOffset = _dragX;
           final dir = _animFromX > 0 ? 1.0 : -1.0;
           adjacentOffset = _dragX - dir * _viewportWidth;
         } else {
           // Live swipe or snap-back: widget.selectedMonth shifts by _dragX; _incomingMonth sits beside it edge-to-edge
-          currentMonth = widget.selectedMonth;
           currentOffset = _dragX;
           adjacentOffset = _dragX >= 0 ? _dragX - _viewportWidth : _dragX + _viewportWidth;
+        }
+
+        Widget buildPage(DateTime month, String keyPrefix) {
+          final pageChild = SizedBox(
+            width: _viewportWidth,
+            child: widget.builder(context, month),
+          );
+          return ColoredBox(
+            color: widget.backgroundColor,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: _viewportWidth,
+                minHeight: minPageHeight,
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('${keyPrefix}_${month.year}_${month.month}'),
+                child: minPageHeight > 0
+                    ? Align(
+                        alignment: Alignment.topCenter,
+                        child: pageChild,
+                      )
+                    : pageChild,
+              ),
+            ),
+          );
         }
 
         return GestureDetector(
@@ -226,13 +262,7 @@ class _MonthSwipeContainerState extends State<MonthSwipeContainer>
               children: [
                 Transform.translate(
                   offset: Offset(currentOffset, 0),
-                  child: ColoredBox(
-                    color: widget.backgroundColor,
-                    child: KeyedSubtree(
-                      key: ValueKey('swipe_page_${currentMonth.year}_${currentMonth.month}'),
-                      child: widget.builder(context, currentMonth),
-                    ),
-                  ),
+                  child: buildPage(currentMonth, 'swipe_page'),
                 ),
                 if (showAdjacent && adjacentMonth != null)
                   Positioned(
@@ -241,13 +271,7 @@ class _MonthSwipeContainerState extends State<MonthSwipeContainer>
                     right: 0,
                     child: Transform.translate(
                       offset: Offset(adjacentOffset, 0),
-                      child: ColoredBox(
-                        color: widget.backgroundColor,
-                        child: KeyedSubtree(
-                          key: ValueKey('swipe_adj_${adjacentMonth.year}_${adjacentMonth.month}'),
-                          child: widget.builder(context, adjacentMonth),
-                        ),
-                      ),
+                      child: buildPage(adjacentMonth, 'swipe_adj'),
                     ),
                   ),
               ],

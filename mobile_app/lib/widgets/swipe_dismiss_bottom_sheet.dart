@@ -1,6 +1,28 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 
+/// Provides the scrollable sheet viewport's inner height so swipe containers
+/// inside [SwipeDismissBottomSheet] can expand their hit-testable area down
+/// to the bottom edge of the modal even when content is short.
+class SheetViewportScope extends InheritedWidget {
+  final double minContentHeight;
+
+  const SheetViewportScope({
+    super.key,
+    required this.minContentHeight,
+    required super.child,
+  });
+
+  static SheetViewportScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<SheetViewportScope>();
+  }
+
+  @override
+  bool updateShouldNotify(covariant SheetViewportScope oldWidget) {
+    return minContentHeight != oldWidget.minContentHeight;
+  }
+}
+
 class SwipeDismissBottomSheet extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -141,15 +163,28 @@ class SwipeDismissBottomSheet extends StatelessWidget {
 
           // ── Sheet Content (Attached to DraggableScrollableSheet controller) ──
           Expanded(
-            child: SingleChildScrollView(
-              controller: scrollController,
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: child,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const double topInset = 16.0;
+                final double bottomInset =
+                    MediaQuery.of(context).viewInsets.bottom + 20.0;
+                final double minContentHeight =
+                    (constraints.maxHeight - topInset - bottomInset)
+                        .clamp(0.0, double.infinity);
+                return SheetViewportScope(
+                  minContentHeight: minContentHeight,
+                  child: SingleChildScrollView(
+                    controller: scrollController,
+                    padding: EdgeInsets.only(
+                      left: 20,
+                      right: 20,
+                      top: topInset,
+                      bottom: bottomInset,
+                    ),
+                    child: child,
+                  ),
+                );
+              },
             ),
           ),
         ],

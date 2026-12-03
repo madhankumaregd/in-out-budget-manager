@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/notification_provider.dart';
 import '../core/constants/app_colors.dart';
+import 'confirm_dialog.dart';
 
 class NotificationSheet extends StatelessWidget {
   const NotificationSheet({super.key});
@@ -46,9 +47,14 @@ class NotificationSheet extends StatelessWidget {
       case 'daily_summary':
         return Icons.insert_chart_outlined_rounded;
       case 'high_expense':
+      case 'expense':
         return Icons.trending_down_rounded;
       case 'income':
         return Icons.trending_up_rounded;
+      case 'transfer':
+        return Icons.swap_horiz_rounded;
+      case 'daily_7pm':
+        return Icons.schedule_rounded;
       default:
         return Icons.notifications_none_rounded;
     }
@@ -156,7 +162,7 @@ class NotificationSheet extends StatelessWidget {
                       onPressed: () => notifProv.markAllAsRead(),
                     ),
 
-                  // Clear all button
+                  // Clear all button (requires explicit confirmation so old notifications aren't wiped accidentally)
                   if (notifications.isNotEmpty)
                     IconButton(
                       tooltip: 'Clear all',
@@ -165,7 +171,19 @@ class NotificationSheet extends StatelessWidget {
                         size: 20,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                       ),
-                      onPressed: () => notifProv.clearAll(),
+                      onPressed: () async {
+                        final confirmed = await ConfirmDialog.show(
+                          context: context,
+                          title: 'Clear All Notifications?',
+                          message:
+                              'This will permanently clear all notifications from your history.',
+                          confirmLabel: 'Clear All',
+                          isDestructive: true,
+                        );
+                        if (confirmed) {
+                          await notifProv.clearAll();
+                        }
+                      },
                     ),
 
                   IconButton(

@@ -54,6 +54,39 @@ class NotificationModel {
     };
   }
 
+  factory NotificationModel.fromJson(Map<String, dynamic> json) {
+    final rawDate = json['createdAt'];
+    final parsedDate = rawDate is String
+        ? (DateTime.tryParse(rawDate) ?? DateTime.now())
+        : DateTime.now();
+
+    return NotificationModel(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Notification',
+      message: json['message']?.toString() ?? '',
+      type: json['type']?.toString() ?? 'info',
+      severity: json['severity']?.toString() ?? 'info',
+      read: json['read'] == true,
+      createdAt: parsedDate,
+      metadata: json['metadata'] is Map
+          ? Map<String, dynamic>.from(json['metadata'] as Map)
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'message': message,
+      'type': type,
+      'severity': severity,
+      'read': read,
+      'createdAt': createdAt.toIso8601String(),
+      'metadata': metadata ?? {},
+    };
+  }
+
   NotificationModel copyWith({
     String? title,
     String? message,

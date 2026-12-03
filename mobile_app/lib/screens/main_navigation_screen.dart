@@ -11,7 +11,6 @@ import '../widgets/notification_sheet.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'transactions/transactions_screen.dart';
 import 'accounts/accounts_screen.dart';
-import '../widgets/confirm_dialog.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex;
@@ -22,9 +21,11 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  late int _currentIndex;
+  late final ValueNotifier<int> _tabIndexNotifier;
   final GlobalKey<ThemeExplosionEffectState> _explosionKey = GlobalKey();
   final GlobalKey _topThemeBtnKey = GlobalKey();
+  final GlobalKey<NavigatorState> _nestedNavKey = GlobalKey<NavigatorState>();
+  final GlobalKey _nestedBodyKey = GlobalKey();
 
   final List<Widget> _screens = const [
     DashboardScreen(key: PageStorageKey('dashboard_screen_tab')),
@@ -35,7 +36,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _tabIndexNotifier = ValueNotifier<int>(widget.initialIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<NotificationProvider>().requestPermission();
@@ -43,22 +44,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  void _onTabTapped(int index) {
-    setState(() => _currentIndex = index);
+  @override
+  void dispose() {
+    _tabIndexNotifier.dispose();
+    super.dispose();
   }
 
-  void _confirmLogout() async {
-    final confirmed = await ConfirmDialog.show(
-      context: context,
-      title: 'Sign Out?',
-      message: 'Are you sure you want to end your current session?',
-      confirmLabel: 'Sign Out',
-      isDestructive: true,
-    );
-    if (confirmed && mounted) {
-      await context.read<AuthProvider>().signOut();
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/login');
+  void _onTabTapped(int index) {
+    // Dismiss any open modal sheet/dialog inside the content navigator
+    _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
+    if (_tabIndexNotifier.value != index) {
+      _tabIndexNotifier.value = index;
+      setState(() {});
     }
   }
 
@@ -71,9 +68,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final unreadNotifs = notifProv.unreadCount;
     final isDark = themeProv.isDark(context);
     final isAdmin = auth.isUserAdmin;
-    final userName = auth.userProfile?.displayName.isNotEmpty == true
-        ? auth.userProfile!.displayName
-        : 'User';
 
     // Trigger intelligent notifications evaluation once data is ready
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,12 +90,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return ThemeExplosionEffect(
       key: _explosionKey,
       child: PopScope(
-        canPop: _currentIndex == 0,
+        canPop: false,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          if (_currentIndex != 0) {
-            setState(() => _currentIndex = 0);
+          final nestedNav = _nestedNavKey.currentState;
+          if (nestedNav != null && nestedNav.canPop()) {
+            nestedNav.pop();
+            return;
           }
+          if (_tabIndexNotifier.value != 0) {
+            _tabIndexNotifier.value = 0;
+            setState(() {});
+            return;
+          }
+          SystemNavigator.pop();
         },
         child: Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -126,52 +128,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             height: 1,
           ),
         ),
-        title: SizedBox(
-          height: 48,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryIndigo.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+        title: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _onTabTapped(0),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primaryIndigo.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    '₹',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                    child: const Center(
+                      child: Text(
+                        '₹',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              ShaderMask(
-                shaderCallback: (bounds) =>
-                    AppColors.primaryGradient.createShader(bounds),
-                child: const Text(
-                  'IN & OUT',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: Colors.white,
+                  const SizedBox(width: 12),
+                  ShaderMask(
+                    shaderCallback: (bounds) =>
+                        AppColors.primaryGradient.createShader(bounds),
+                    child: const Text(
+                      'IN & OUT',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         actions: [
@@ -187,7 +196,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 clipBehavior: Clip.none,
                 children: [
                   IconButton(
-                    onPressed: () => NotificationSheet.show(context),
+                    onPressed: () {
+                      final targetCtx = _nestedBodyKey.currentContext ?? context;
+                      NotificationSheet.show(targetCtx);
+                    },
                     icon: Icon(
                       unreadNotifs > 0
                           ? Icons.notifications_active_rounded
@@ -259,7 +271,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               child: Container(
                 margin: const EdgeInsets.only(right: 8),
                 child: InkWell(
-                  onTap: () => Navigator.pushNamed(context, '/admin'),
+                  onTap: () => Navigator.of(context, rootNavigator: true).pushNamed('/admin'),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -291,135 +303,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ),
             ),
 
-          // User Avatar Popover Menu
+          // Direct Profile -> Accounts Button
           Center(
             child: Container(
               margin: const EdgeInsets.only(right: 16),
-              child: PopupMenuButton<String>(
-                color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                onSelected: (val) {
-                  if (val == 'profile') {
-                    setState(() => _currentIndex = 2); // Go to Accounts / Profile tab
-                  } else if (val == 'theme') {
-                    if (_explosionKey.currentState?.isLocked == true) return;
-                    final origin = Offset(MediaQuery.of(context).size.width - 35, 50);
-                    _explosionKey.currentState?.explode(
-                      origin: origin,
-                      toDarkMode: !isDark,
-                      onTrigger: () => themeProv.toggleTheme(context),
-                    );
-                  } else if (val == 'admin') {
-                    Navigator.pushNamed(context, '/admin');
-                  } else if (val == 'logout') {
-                    _confirmLogout();
-                  }
-                },
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                  ),
-                ),
-                itemBuilder: (context) {
-                  final menuTextColor = isDark ? Colors.white : AppColors.textPrimary;
-                  return [
-                    PopupMenuItem(
-                      enabled: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            userName,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: menuTextColor,
-                            ),
-                          ),
-                          Text(
-                            auth.currentUser?.email ?? '',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade500,
-                            ),
-                          ),
-                          Divider(
-                            height: 16,
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                          ),
-                        ],
+              child: Tooltip(
+                message: 'Accounts & Profile',
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _onTabTapped(2),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        shape: BoxShape.circle,
                       ),
-                    ),
-                    PopupMenuItem(
-                      value: 'profile',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.settings_outlined, size: 18, color: AppColors.primaryIndigo),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Profile & Settings',
-                            style: TextStyle(fontSize: 13, color: menuTextColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'theme',
-                      child: Row(
-                        children: [
-                          Icon(
-                            isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                            size: 18,
-                            color: isDark ? const Color(0xFFA78BFA) : AppColors.primaryViolet,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                            style: TextStyle(fontSize: 13, color: menuTextColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isAdmin)
-                      PopupMenuItem(
-                        value: 'admin',
-                        child: Row(
-                          children: [
-                            const Icon(Icons.shield_outlined, size: 18, color: AppColors.primaryPurple),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Admin Control Center',
-                              style: TextStyle(fontSize: 13, color: menuTextColor),
-                            ),
-                          ],
+                      child: const Center(
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 22,
                         ),
                       ),
-                    PopupMenuDivider(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    ),
-                    const PopupMenuItem(
-                      value: 'logout',
-                      child: Row(
-                        children: [
-                          Icon(Icons.logout_rounded, size: 18, color: AppColors.expenseRed),
-                          SizedBox(width: 10),
-                          Text('Logout', style: TextStyle(fontSize: 13, color: AppColors.expenseRed)),
-                        ],
-                      ),
-                    ),
-                  ];
-                },
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: Colors.white,
-                      size: 22,
                     ),
                   ),
                 ),
@@ -428,9 +337,23 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+      body: Navigator(
+        key: _nestedNavKey,
+        onGenerateRoute: (settings) {
+          return PageRouteBuilder<void>(
+            settings: settings,
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (routeCtx, _, _) => ValueListenableBuilder<int>(
+              key: _nestedBodyKey,
+              valueListenable: _tabIndexNotifier,
+              builder: (_, currentIndex, _) => IndexedStack(
+                index: currentIndex,
+                children: _screens,
+              ),
+            ),
+          );
+        },
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -469,7 +392,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
-    final isSelected = _currentIndex == index;
+    final isSelected = _tabIndexNotifier.value == index;
     final unselectedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Expanded(

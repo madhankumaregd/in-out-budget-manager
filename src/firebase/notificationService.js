@@ -63,7 +63,7 @@ export const streamNotifications = (userId, onUpdate, onError) => {
   if (!userId) return () => {};
 
   const notifsRef = collection(db, "users", userId, "notifications");
-  const q = query(notifsRef, orderBy("createdAt", "desc"), limit(50));
+  const q = query(notifsRef, orderBy("createdAt", "desc"), limit(200));
 
   return onSnapshot(
     q,

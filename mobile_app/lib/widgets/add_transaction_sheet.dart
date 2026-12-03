@@ -125,6 +125,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final catController = TextEditingController();
     showDialog(
       context: context,
+      useRootNavigator: false,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(

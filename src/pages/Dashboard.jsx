@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import {
   getUserAccounts,
@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Loader,
   Shield,
+  ChevronLeft,
   ChevronRight
 } from "lucide-react";
 import AddAccountModal from "../components/AddAccountModal";
@@ -55,6 +56,11 @@ const Dashboard = () => {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showMonthlySummaryModal, setShowMonthlySummaryModal] = useState(false);
   const [selectedDetailAccount, setSelectedDetailAccount] = useState(null);
+  const [statsMonth, setStatsMonth] = useState(() => {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), 1);
+  });
+  const statsTouchStartX = useRef(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -179,6 +185,34 @@ const Dashboard = () => {
     0
   );
 
+  const isStatsCurrentMonth =
+    statsMonth.getFullYear() === now.getFullYear() &&
+    statsMonth.getMonth() === now.getMonth();
+  const statsMonthShort =
+    statsMonth.getFullYear() === now.getFullYear()
+      ? statsMonth.toLocaleString("en-US", { month: "short" })
+      : `${statsMonth.toLocaleString("en-US", { month: "short" })} '${String(
+          statsMonth.getFullYear() % 100
+        ).padStart(2, "0")}`;
+
+  const statsMonthTransactions = transactions.filter((t) =>
+    isTransactionInMonth(t, statsMonth)
+  );
+  const statsIncomeTxs = statsMonthTransactions.filter(
+    (t) => t.type === "income" && !isInitialBalanceTx(t)
+  );
+  const statsExpenseTxs = statsMonthTransactions.filter(
+    (t) => t.type === "expense"
+  );
+  const statsIncome = statsIncomeTxs.reduce(
+    (sum, t) => sum + (t.amount || 0),
+    0
+  );
+  const statsExpense = statsExpenseTxs.reduce(
+    (sum, t) => sum + (t.amount || 0),
+    0
+  );
+
   const categoryData = currentMonthExpenseTxs
     .filter((t) => t.category)
     .reduce((acc, t) => {
@@ -224,7 +258,61 @@ const Dashboard = () => {
         </motion.div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        {!isStatsCurrentMonth && (
+          <div className="flex items-center justify-between mb-3 px-1">
+            <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+              <button
+                onClick={() =>
+                  setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))
+                }
+                className="p-1 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition"
+                title="Previous Month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span>
+                {statsMonth.toLocaleString("en-US", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </span>
+              <button
+                onClick={() =>
+                  setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))
+                }
+                className="p-1 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition"
+                title="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <button
+              onClick={() =>
+                setStatsMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+              }
+              className="text-xs font-semibold text-violet-600 bg-violet-50 hover:bg-violet-100 px-3 py-1 rounded-lg transition"
+            >
+              Jump to Current Month
+            </button>
+          </div>
+        )}
+
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
+          onTouchStart={(e) => {
+            statsTouchStartX.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (statsTouchStartX.current === null) return;
+            const deltaX = e.changedTouches[0].clientX - statsTouchStartX.current;
+            statsTouchStartX.current = null;
+            if (deltaX > 50) {
+              setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1));
+            } else if (deltaX < -50) {
+              setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1));
+            }
+          }}
+        >
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -253,10 +341,10 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <TrendingUp className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Income ({currentMonthShort})</span>
+              <span className="text-xs md:text-sm opacity-80">Income ({statsMonthShort})</span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold">+{currencySymbol}{totalIncome.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {currentMonthIncomeTxs.length} transactions</p>
+            <p className="text-2xl md:text-3xl font-bold">+{currencySymbol}{statsIncome.toLocaleString('en-IN')}</p>
+            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {statsIncomeTxs.length} transactions</p>
           </motion.div>
 
           <motion.div
@@ -270,10 +358,10 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
               <TrendingDown className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Expense ({currentMonthShort})</span>
+              <span className="text-xs md:text-sm opacity-80">Expense ({statsMonthShort})</span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold">-{currencySymbol}{totalExpense.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {currentMonthExpenseTxs.length} transactions</p>
+            <p className="text-2xl md:text-3xl font-bold">-{currencySymbol}{statsExpense.toLocaleString('en-IN')}</p>
+            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {statsExpenseTxs.length} transactions</p>
           </motion.div>
         </div>
 
@@ -498,6 +586,7 @@ const Dashboard = () => {
         mode={detailMode}
         transactions={transactions}
         accounts={accounts}
+        initialMonth={statsMonth}
       />
 
       {/* Category Spending Month-Swipe Modal */}

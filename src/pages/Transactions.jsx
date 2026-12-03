@@ -552,15 +552,17 @@ const Transactions = () => {
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
               className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl border transition whitespace-nowrap ${
-                isFilterOpen || hasActiveFilters
-                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                  : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                isFilterOpen
+                  ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-sm"
+                  : hasActiveFilters
+                    ? "bg-gray-50 text-gray-700 border-violet-400 hover:bg-gray-100"
+                    : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
               }`}
             >
               <Filter className="w-4 h-4" />
               Filters
-              {hasActiveFilters && (
-                <span className="w-2 h-2 rounded-full bg-indigo-600" />
+              {!isFilterOpen && hasActiveFilters && (
+                <span className="w-2 h-2 rounded-full bg-violet-600" />
               )}
               {isFilterOpen ? (
                 <ChevronUp className="w-4 h-4" />

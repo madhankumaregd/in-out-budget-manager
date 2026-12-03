@@ -27,6 +27,7 @@ class ConfirmDialog extends StatelessWidget {
   }) async {
     final result = await showDialog<bool>(
       context: context,
+      useRootNavigator: false,
       barrierDismissible: true,
       builder: (ctx) => ConfirmDialog(
         title: title,

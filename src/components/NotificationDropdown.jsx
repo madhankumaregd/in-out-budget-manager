@@ -132,7 +132,15 @@ const NotificationDropdown = () => {
                 )}
                 {notifications.length > 0 && (
                   <button
-                    onClick={() => clearAllNotifications(currentUser.uid)}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Are you sure you want to clear all notifications from your history?"
+                        )
+                      ) {
+                        clearAllNotifications(currentUser.uid);
+                      }
+                    }}
                     className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
                     title="Clear all notifications"
                   >
