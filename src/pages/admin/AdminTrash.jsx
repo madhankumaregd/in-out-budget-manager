@@ -20,10 +20,6 @@ const AdminTrash = () => {
   const [emptyConfirm, setEmptyConfirm] = useState(false);
   const [emptying, setEmptying] = useState(false);
 
-  useEffect(() => {
-    fetchTrash();
-  }, []);
-
   const fetchTrash = async () => {
     setLoading(true);
     try {
@@ -36,12 +32,19 @@ const AdminTrash = () => {
     }
   };
 
+  useEffect(() => {
+    const init = async () => {
+      await fetchTrash();
+    };
+    init();
+  }, []);
+
   const handleRestore = async (item) => {
     try {
       await restoreFromTrash(item.userId, item.id);
       toast.success("Item restored successfully!");
       await fetchTrash();
-    } catch (error) {
+    } catch {
       toast.error("Failed to restore item");
     }
   };
@@ -51,7 +54,7 @@ const AdminTrash = () => {
       await permanentDeleteTrashItem(item.userId, item.id);
       toast.success("Item permanently deleted");
       await fetchTrash();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete item");
     }
   };
@@ -63,7 +66,7 @@ const AdminTrash = () => {
       toast.success("All trash emptied");
       setEmptyConfirm(false);
       await fetchTrash();
-    } catch (error) {
+    } catch {
       toast.error("Failed to empty trash");
     } finally {
       setEmptying(false);

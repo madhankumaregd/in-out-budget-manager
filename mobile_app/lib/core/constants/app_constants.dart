@@ -27,6 +27,8 @@ class AppConstants {
     {'id': 'bank', 'label': 'Bank Account'},
     {'id': 'savings', 'label': 'Savings Account'},
     {'id': 'credit_card', 'label': 'Credit Card'},
+    {'id': 'cash', 'label': 'Cash Wallet'},
+    {'id': 'investment', 'label': 'Investment'},
     {'id': 'other', 'label': 'Other'},
   ];
 

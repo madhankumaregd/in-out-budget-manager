@@ -4,18 +4,18 @@
 
 const DANGEROUS_PATTERNS = [
   /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-  /<\/?\w+[^>]*>/g,               // HTML tags
-  /javascript\s*:/gi,             // javascript: protocol
-  /on\w+\s*=\s*["'][^"']*["']/gi, // inline event handlers
-  /data\s*:\s*text\/html/gi,      // data: URIs
-  /expression\s*\(/gi,            // CSS expression()
-  /url\s*\(/gi,                   // CSS url()
-  /&\s*{/g,                       // LESS/SCSS injection
+  /<\/?\w+[^>]*>/g,                // HTML tags
+  /javascript\s*:/gi,              // javascript: protocol
+  /on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, // quoted or unquoted event handlers
+  /data\s*:\s*text\/html/gi,       // data: URIs
+  /expression\s*\(/gi,             // CSS expression()
+  /url\s*\(/gi,                    // CSS url()
+  /&\s*{/g,                        // LESS/SCSS injection
 ];
 
 /**
- * Sanitize a single string value.
- * Strips HTML tags and dangerous patterns, trims whitespace.
+ * Sanitize a single string value without mangling `&` or quotes into HTML entities
+ * (React JSX & Flutter Text auto-escape strings on render).
  * @param {string} input
  * @returns {string}
  */
@@ -23,21 +23,11 @@ export const sanitizeString = (input) => {
   if (typeof input !== "string") return input;
 
   let clean = input;
-
-  // Strip all dangerous patterns
   for (const pattern of DANGEROUS_PATTERNS) {
     clean = clean.replace(pattern, "");
   }
 
-  // Encode remaining special HTML entities
-  clean = clean
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#x27;");
-
-  return clean.trim();
+  return clean.replace(/[<>]/g, "").trim();
 };
 
 /**

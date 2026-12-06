@@ -146,7 +146,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
       },
       onDelete: () async {
-        await budget.deleteAccount(account.id);
+        try {
+          await budget.deleteAccount(account.id);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Account "${account.name}" moved to Trash'),
+                backgroundColor: AppColors.primaryIndigo,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(e.toString().replaceFirst('Exception: ', '')),
+                backgroundColor: AppColors.expenseRed,
+              ),
+            );
+          }
+        }
       },
     );
   }
@@ -197,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onRefresh: () async {
         final user = auth.currentUser;
         if (user != null) {
-          budget.updateUser(user.uid);
+          await budget.refreshData(currencySymbol: currency);
           await auth.reloadUser();
         }
       },
@@ -959,7 +978,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: accounts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (ctx, index) {
                 final acc = accounts[index];
                 return Material(

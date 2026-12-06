@@ -4,14 +4,11 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
-  signInAnonymously,
   signOut,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { db, auth } from "../firebase/firebase";
+import { auth } from "../firebase/firebase";
 import {
   getAdminAuthList,
-  isAuthorizedAdmin,
   addAdminUser,
   removeAdminUser,
   transferAdminOwnership,
@@ -47,33 +44,34 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
-  // Listen for Firebase auth state
+  // Listen for Firebase auth state and keep admin session strictly bound to it
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
-    });
-    return unsubscribe;
-  }, []);
+      if (!user || !user.email || !user.emailVerified) {
+        setIsAuthenticated(false);
+        setAdminEmail("");
+        localStorage.removeItem(SESSION_KEY);
+        setIsLoading(false);
+        return;
+      }
 
-  // Check for existing admin session (valid for 2 hours)
-  useEffect(() => {
-    const initSession = async () => {
       const authList = await loadAdmins();
       const session = localStorage.getItem(SESSION_KEY);
       if (session) {
         try {
           const { timestamp, email } = JSON.parse(session);
           const normalized = (email || "").toLowerCase().trim();
+          const fbEmail = user.email.toLowerCase().trim();
           const isStillAdmin =
-            normalized === authList.primaryAdmin.toLowerCase() ||
-            authList.adminEmails.map((e) => e.toLowerCase()).includes(normalized);
+            normalized === fbEmail &&
+            (normalized === authList.primaryAdmin.toLowerCase() ||
+              authList.adminEmails.map((e) => e.toLowerCase()).includes(normalized) ||
+              normalized === DEFAULT_PRIMARY_ADMIN.toLowerCase());
 
           if (Date.now() - timestamp < SESSION_DURATION && isStillAdmin) {
             setIsAuthenticated(true);
             setAdminEmail(normalized);
-            if (!auth.currentUser) {
-              signInAnonymously(auth).catch(() => {});
-            }
           } else {
             localStorage.removeItem(SESSION_KEY);
             setIsAuthenticated(false);
@@ -83,71 +81,28 @@ export const AdminProvider = ({ children }) => {
           localStorage.removeItem(SESSION_KEY);
           setIsAuthenticated(false);
         }
-      } else {
-        setIsAuthenticated(false);
       }
       setIsLoading(false);
-    };
-
-    initSession();
+    });
+    return unsubscribe;
   }, []);
 
   /**
-   * Admin login: checks master admin password or Firebase Auth credentials,
-   * strictly verifying that the email has authorized administrator privileges.
+   * Admin login: verifies real Firebase Auth credentials and confirms email is
+   * in the authorized administrator list (no hardcoded/master password backdoors).
    */
   const login = async ({ email, password }) => {
     const cleanEmail = (email || auth.currentUser?.email || "").toLowerCase().trim();
-    const authList = await loadAdmins();
+    if (!cleanEmail || !password) {
+      throw new Error("Admin email and password are required");
+    }
 
-    // Check authorization against primary admin & admin list
+    const authList = await loadAdmins();
     const isAuth =
       cleanEmail === authList.primaryAdmin.toLowerCase() ||
       authList.adminEmails.map((e) => e.toLowerCase()).includes(cleanEmail) ||
       cleanEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase();
 
-    // 1. Check master admin password
-    let isMasterPass = password === "admin123";
-    try {
-      const settingsSnap = await getDoc(doc(db, "adminConfig", "settings"));
-      if (settingsSnap.exists() && settingsSnap.data()?.adminPassword) {
-        if (password === settingsSnap.data().adminPassword) {
-          isMasterPass = true;
-        }
-      }
-    } catch {
-      // Ignore read error
-    }
-
-    if (isMasterPass) {
-      if (!isAuth && cleanEmail) {
-        throw new Error(
-          `Access denied: "${cleanEmail}" is not authorized as an administrator. Primary admin: ${authList.primaryAdmin}.`
-        );
-      }
-
-      try {
-        if (!auth.currentUser) {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.warn("signInAnonymously fallback note:", err.message);
-      }
-
-      const verifiedEmail = cleanEmail || authList.primaryAdmin;
-      setIsAuthenticated(true);
-      setAdminEmail(verifiedEmail);
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({
-          timestamp: Date.now(),
-          email: verifiedEmail,
-        })
-      );
-      return { email: verifiedEmail };
-    }
-
-    // 2. Fall back to Firebase Auth credentials
     if (!isAuth) {
       throw new Error(
         `Access denied: "${cleanEmail}" is not recognized as an administrator. Primary admin: ${authList.primaryAdmin}.`
@@ -155,7 +110,11 @@ export const AdminProvider = ({ children }) => {
     }
 
     try {
-      const res = await signInWithEmailAndPassword(auth, email, password);
+      const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      if (!res.user.emailVerified) {
+        await signOut(auth);
+        throw new Error("Please verify your email address before signing into the Admin Portal.");
+      }
       setIsAuthenticated(true);
       setAdminEmail(cleanEmail);
       localStorage.setItem(
@@ -169,9 +128,9 @@ export const AdminProvider = ({ children }) => {
         err.code === "auth/wrong-password" ||
         err.code === "auth/invalid-credential"
       ) {
-        throw new Error("Invalid email or password");
+        throw new Error("Invalid admin email or password", { cause: err });
       }
-      throw new Error("Authentication failed: " + err.message);
+      throw new Error(err.message || "Authentication failed", { cause: err });
     }
   };
 
@@ -186,14 +145,15 @@ export const AdminProvider = ({ children }) => {
 
       const authList = await loadAdmins();
       const isAuth =
-        googleEmail === authList.primaryAdmin.toLowerCase() ||
-        authList.adminEmails.map((e) => e.toLowerCase()).includes(googleEmail) ||
-        googleEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase();
+        res.user.emailVerified &&
+        (googleEmail === authList.primaryAdmin.toLowerCase() ||
+          authList.adminEmails.map((e) => e.toLowerCase()).includes(googleEmail) ||
+          googleEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase());
 
       if (!isAuth) {
         await signOut(auth);
         throw new Error(
-          `Access denied: "${googleEmail}" does not have admin permissions. Primary admin is ${authList.primaryAdmin}.`
+          `Access denied: "${googleEmail}" does not have verified admin permissions. Primary admin is ${authList.primaryAdmin}.`
         );
       }
 
@@ -205,16 +165,16 @@ export const AdminProvider = ({ children }) => {
       );
       return res.user;
     } catch (err) {
-      throw new Error(err.message || "Google sign-in failed");
+      throw new Error(err.message || "Google sign-in failed", { cause: err });
     }
   };
 
   /**
-   * Instant enter if already logged into Firebase in this browser
+   * Instant enter if already logged into Firebase as a verified administrator
    */
   const enterAsCurrentUser = async () => {
-    if (!firebaseUser?.email) {
-      throw new Error("No active user session detected");
+    if (!firebaseUser?.email || !firebaseUser.emailVerified) {
+      throw new Error("No verified Firebase session detected");
     }
 
     const currentEmail = firebaseUser.email.toLowerCase().trim();

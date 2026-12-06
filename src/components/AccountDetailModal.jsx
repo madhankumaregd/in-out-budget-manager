@@ -304,7 +304,10 @@ const AccountDetailModal = ({
               <LineChart data={balanceHistory}>
                 <XAxis
                   dataKey="date"
-                  tickFormatter={(date) => format(new Date(date), "MM/dd")}
+                  tickFormatter={(_val, idx) =>
+                    balanceHistory[idx]?.label ||
+                    (_val ? format(new Date(_val), "MM/dd") : "")
+                  }
                   tick={{ fontSize: 11, fill: "#64748b" }}
                   axisLine={{ stroke: "#e2e8f0" }}
                   tickLine={false}

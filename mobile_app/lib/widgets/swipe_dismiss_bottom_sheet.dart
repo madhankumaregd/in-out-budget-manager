@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 
@@ -58,20 +59,13 @@ class SwipeDismissBottomSheet extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       enableDrag: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.80, // Exactly 80% at initial stage regardless of details
-        minChildSize: 0.35,
-        maxChildSize: 1.00,    // Seamlessly drag up to complete top 100%
-        expand: false,
-        builder: (sheetContext, scrollController) => SwipeDismissBottomSheet(
-          title: title,
-          subtitle: subtitle,
-          leading: leading,
-          isDark: isDark,
-          showHeader: showHeader,
-          scrollController: scrollController,
-          child: child,
-        ),
+      builder: (ctx) => _DraggableSheetHost(
+        title: title,
+        subtitle: subtitle,
+        leading: leading,
+        isDark: isDark,
+        showHeader: showHeader,
+        child: child,
       ),
     );
   }
@@ -167,8 +161,9 @@ class SwipeDismissBottomSheet extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 const double topInset = 16.0;
+                final media = MediaQuery.of(context);
                 final double bottomInset =
-                    MediaQuery.of(context).viewInsets.bottom + 20.0;
+                    media.viewInsets.bottom + media.padding.bottom + 20.0;
                 final double minContentHeight =
                     (constraints.maxHeight - topInset - bottomInset)
                         .clamp(0.0, double.infinity);
@@ -189,6 +184,139 @@ class SwipeDismissBottomSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DraggableSheetHost extends StatefulWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget child;
+  final bool isDark;
+  final bool showHeader;
+
+  const _DraggableSheetHost({
+    required this.title,
+    this.subtitle,
+    this.leading,
+    required this.child,
+    required this.isDark,
+    required this.showHeader,
+  });
+
+  @override
+  State<_DraggableSheetHost> createState() => _DraggableSheetHostState();
+}
+
+class _DraggableSheetHostState extends State<_DraggableSheetHost>
+    with WidgetsBindingObserver {
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
+  bool _isExpanding = false;
+  double _lastViewInsetBottom = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_handleFocusChange);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lastViewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    if (!mounted) return;
+    final view = View.maybeOf(context);
+    if (view == null) return;
+    final currentBottom = view.viewInsets.bottom / view.devicePixelRatio;
+    final grew = currentBottom > _lastViewInsetBottom + 12.0;
+    _lastViewInsetBottom = currentBottom;
+    if (grew && _hasEditableFocusInSheet()) {
+      _expandToFull();
+    }
+  }
+
+  bool _isEditableInThisSheet(BuildContext? focusCtx) {
+    if (focusCtx == null || !mounted) return false;
+    final hostState =
+        focusCtx.findAncestorStateOfType<_DraggableSheetHostState>();
+    if (hostState != this) return false;
+    return focusCtx.widget is EditableText ||
+        focusCtx.findAncestorStateOfType<EditableTextState>() != null ||
+        focusCtx.findAncestorWidgetOfExactType<TextField>() != null;
+  }
+
+  bool _hasEditableFocusInSheet() {
+    final primary = FocusManager.instance.primaryFocus;
+    return _isEditableInThisSheet(primary?.context);
+  }
+
+  void _handleFocusChange() {
+    if (_hasEditableFocusInSheet()) {
+      _expandToFull();
+    }
+  }
+
+  bool _handleHardwareKey(KeyEvent event) {
+    if (event is KeyDownEvent && _hasEditableFocusInSheet()) {
+      _expandToFull();
+    }
+    return false;
+  }
+
+  Future<void> _expandToFull() async {
+    if (!mounted || _isExpanding || !_sheetController.isAttached) return;
+    if (_sheetController.size >= 0.99) return;
+    _isExpanding = true;
+    try {
+      await _sheetController.animateTo(
+        1.00,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    } catch (_) {
+      // Safe no-op if sheet is dismissed mid-animation
+    } finally {
+      if (mounted) {
+        _isExpanding = false;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_handleFocusChange);
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    WidgetsBinding.instance.removeObserver(this);
+    _sheetController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      controller: _sheetController,
+      initialChildSize: 0.80,
+      minChildSize: 0.35,
+      maxChildSize: 1.00,
+      expand: false,
+      builder: (sheetContext, scrollController) => SwipeDismissBottomSheet(
+        title: widget.title,
+        subtitle: widget.subtitle,
+        leading: widget.leading,
+        isDark: widget.isDark,
+        showHeader: widget.showHeader,
+        scrollController: scrollController,
+        child: widget.child,
       ),
     );
   }

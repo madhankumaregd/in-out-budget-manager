@@ -43,6 +43,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         return Container(
@@ -50,7 +52,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             color: cardBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.paddingOf(ctx).bottom + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,7 +286,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (ctx, index) {
                     final u = filtered[index];
                     final isInactive = u.isDisabled;
@@ -291,7 +298,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isInactive
-                              ? AppColors.expenseRed.withOpacity(0.3)
+                              ? AppColors.expenseRed.withValues(alpha: 0.3)
                               : cardBorder,
                         ),
                       ),
@@ -305,8 +312,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 height: 36,
                                 decoration: BoxDecoration(
                                   color: isInactive
-                                      ? AppColors.expenseRed.withOpacity(0.15)
-                                      : AppColors.adminPrimary.withOpacity(0.15),
+                                      ? AppColors.expenseRed.withValues(alpha: 0.15)
+                                      : AppColors.adminPrimary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
@@ -379,10 +386,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                         const SizedBox(width: 4),
                                         Switch.adaptive(
                                           value: !isInactive,
-                                          activeColor: AppColors.incomeGreen,
-                                          activeTrackColor: AppColors.incomeGreen.withOpacity(0.3),
+                                          activeThumbColor: AppColors.incomeGreen,
+                                          activeTrackColor: AppColors.incomeGreen.withValues(alpha: 0.3),
                                           inactiveThumbColor: AppColors.expenseRed,
-                                          inactiveTrackColor: AppColors.expenseRed.withOpacity(0.3),
+                                          inactiveTrackColor: AppColors.expenseRed.withValues(alpha: 0.3),
                                           onChanged: (val) async {
                                             await admin.toggleUserAccess(u.uid, !val);
                                           },
@@ -421,7 +428,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
+                                    color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: const Row(
@@ -495,7 +502,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.adminPrimary.withOpacity(0.2) : Colors.transparent,
+            color: isSelected ? AppColors.adminPrimary.withValues(alpha: 0.2) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isSelected ? AppColors.adminPrimary : cardBorder,

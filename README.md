@@ -1,6 +1,6 @@
-# 💰 IN & OUT — Intelligent Budget Manager & Financial Observability Platform
+# 💰 IN & OUT — Personal Budget Manager & Financial Observability Platform
 
-A cross-platform financial management and infrastructure observability ecosystem consisting of a modern **Web Application** ([React 19](https://react.dev/), [Vite 8](https://vite.dev/), [Tailwind CSS 4](https://tailwindcss.com/)), a high-performance **Native Android Application** ([Flutter 3.x](https://flutter.dev/), [Material 3](https://m3.material.io/)), and a secure **REST API** powered by **Google Firebase** (Authentication & Cloud Firestore).
+A cross-platform personal finance, budget tracking, and administrative telemetry suite built with **React 19 + Vite 8 + Tailwind CSS 4** on Web, **Flutter + Material 3 + Provider** for **Android & iOS**, and **Node.js Vercel Serverless REST APIs** backed by **Google Firebase (Authentication & Cloud Firestore)**.
 
 ---
 
@@ -16,123 +16,172 @@ A cross-platform financial management and infrastructure observability ecosystem
 
 ---
 
-## 🎨 Unified Color System & Visual Design
+## 🛠️ Complete Tech Stack
 
-Designed around a curated 3-color primary hierarchy with deep dark mode aesthetics and high contrast:
-* **Primary / Accent:** Rich Violet (`#8B5CF6` / `rgb(139, 92, 246)`)
-* **Income / Positive Flow:** Emerald Green (`#10B981` / `rgb(16, 185, 129)`)
-* **Expense / Alerts:** Crimson Red (`#EF4444` / `rgb(239, 68, 68)`)
-* **Base Neutrals:** Pure White, Deep Black (`#000000`), and Obsidian Slate (`#0B0E14` / `#0F172A`)
-
----
-
-## ✨ Feature Parity (Mobile App & Web Application)
-
-### 👤 1. User Application Experience
-* **Authentication & Identity:**
-  * Clean **"Sign Out"** branding across all screens.
-  * Robust password policy enforcement (minimum 8 characters, at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special symbol).
-  * Restricted account lock: Disabled user accounts cannot trigger password reset emails and receive clear in-app restriction notices.
-  * One-tap Google OAuth sign-in with automatic profile provisioning.
-* **Financial Dashboard:**
-  * **Interactive Monthly Summary Graph:** Wide, horizontally prominent bars displaying adaptive short-form value labels (e.g. `₹25k`, `₹1.2M`) directly inside the bars for immediate visual comprehension.
-  * **Donut Category Breakdown:** Dynamic category spending distribution with custom percentage callouts.
-  * **Metric Detail Drill-Down:** Tap Total Balance, Income, or Expense to view categorized transactions and account balances in theme-adaptive popups.
-  * **Admin Shield Identifier:** Visual badge on the dashboard identifying authorized administrators.
-* **Smart Accounts & Multi-Account Transfers:**
-  * Supports Bank Accounts, Cash Wallets, Savings Accounts, and Credit Cards.
-  * **Overdraft Protection:** Prevents transactions from driving account balances below zero.
-  * **Multi-Account Split Transfers:** Transfer funds to or from multiple accounts in a single atomic batch operation.
-* **Intelligent Notifications Engine:**
-  * **Low Balance Security Alerts:** Automatic notification when any bank account drops below ₹1,00,00.
-  * **Daily Financial Summary:** Aggregated daily breakdown of expenses, income, and total activity.
-  * Real-time in-app notification sheet and badge counters.
-* **Seamless Transactions Management:**
-  * Fast month-by-month swipe navigation and grouped custom filters.
-  * Instant deletion UX (records move directly to trash without intrusive prompt friction).
+| Layer | Technologies & Libraries | Purpose |
+|---|---|---|
+| **Web Frontend** | React `19.2`, React Router `7.16`, Tailwind CSS `4.3`, Framer Motion `12.40`, Lucide Icons, React Hot Toast | Lazy-loaded SPA with code splitting (`react-vendor`, `firebase`, `recharts`, `framer-motion`, `date-fns`) |
+| **Web Bundler & Linter** | Vite `8.0` (Rolldown), ESLint `10.3` + `eslint-plugin-react-hooks` | Manual vendor chunk isolation (`< 41 KB` main entry), fast HMR, strict hook & unused symbol checks |
+| **Mobile App (Android & iOS)** | Flutter (`Dart ^3.12.1`), Material 3, Provider `6.1` | Single codebase compiled natively to ARM64 (Android) and iOS (`15.0+` deployment target) |
+| **Charts & Formatting** | Recharts `3.8` (Web), FL Chart `1.3` (Mobile), `intl` / `date-fns` | Balance trend line charts, donut category breakdowns, monthly comparison bars, compact INR/currency formatting |
+| **Authentication & Database** | Firebase Auth (`firebase_auth 7.0`, Google Sign-In), Cloud Firestore (`cloud_firestore 7.1`) | Email/password & native Google OAuth, real-time offline-capable listeners, atomic transactions & `WriteBatch` |
+| **Local Notifications & Storage** | `flutter_local_notifications 23.0`, `timezone 0.11` (`latest_10y`), `shared_preferences 2.5` | Offline 7:00 PM daily reminder, Saturday alerts, persistent notification inbox, local rate-limit tracking |
+| **Serverless REST API** | Vercel Serverless Function (`api/index.js`, Node.js ESM) | API-key authenticated endpoints with CORS allowlisting, atomic transactions, and rate limiting |
 
 ---
 
-### 🛡️ 2. Security Hardening & Rate Limiter Architecture
+## ✨ Core Functionalities
 
-* **Persistent 20-Transaction Rate Limiter with 1-Hour Lockout:**
-  * Protects against transaction flooding and bot scripts: If a user adds more than **20 transactions within 30 minutes**, adding transactions is restricted for the **next 1 hour**.
-  * Persisted across app restarts (`SharedPreferences` on Mobile) and page refreshes (`localStorage` on Web).
-  * Real-time countdown timer feedback: *"Security Restriction: You have added more than 20 transactions within 30 minutes. Adding transactions is restricted for the next 1 hour. Please retry in {mins}m {secs}s."*
-* **Transaction Amount Bounds & Decimal Guard:**
-  * Hard upper cap at ₹1,00,00,000 (1 Crore) per transaction.
-  * Strictly positive numeric validation with automatic 2-decimal-place rounding.
-* **Input Sanitization (XSS Prevention):**
-  * Automatic regex filtering stripping `<script>`, `<iframe>`, javascript protocols, and HTML injection tags.
-* **Theme Switch Explosion Debounce:**
-  * 1-second animation lock preventing rapid duplicate taps from generating overlapping corrupted colored rings.
-* **Indestructible Root Admin:**
-  * `egdmadhankumar@gmail.com` is permanently protected from being disabled, removed, or stripped of admin privileges.
+### 1. User Financial Experience (Mobile & Web)
+- **Authentication & Onboarding**:
+  - Email/Password sign-up & sign-in with strong password validation (8+ chars, uppercase, lowercase, digit, special character) and explicit User ID / password mismatch feedback.
+  - Native **Google Sign-In** on Android (without external browser redirect) and OAuth popup on Web.
+  - Guided multi-step onboarding (email verification, phone number with country code, profile/currency setup).
+  - Real-time admin deactivation handling verified against Firestore server (prevents stale offline cache lockouts).
+- **Dashboard & Financial Insights**:
+  - Total net worth across all accounts plus current-month **Income**, **Expense**, **Category Spending Donut**, and **Monthly Summary Bar Chart** (excluding opening `"Initial Balance"` deposits from earned income stats).
+  - Interactive popup sheets/modals with swipe-left/right month navigation (`DashboardDetailSheet`, `CategorySpendingSheet`, `MonthlySummarySheet`, `AccountDetailSheet`).
+- **Multi-Account & Transfer Engine**:
+  - Supports **Bank Account**, **Savings Account**, **Credit Card**, **Cash Wallet**, **Investment**, and **Other** account types.
+  - Atomic Firestore **Transfers** (and multi-account split transfers on Web), overdraft prevention, daily right-aligned account balance trend graphs, edit/delete (soft-delete to Trash), and zero-balance deletion guard.
+- **Transactions Manager**:
+  - Seamless horizontal month swipe navigation synchronized with the month header, search bar, type/account filters, custom date range picker, and monthly **Income vs. Expense Category Analysis** modal (`MonthAnalysisSheet` on Mobile).
+  - Pull-to-refresh server sync across Dashboard, Transactions, and Accounts.
+- **Notifications & Reminders**:
+  - Persistent in-app notification sheet with severity filtering and tap-to-open quick transaction entry.
+  - Local offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), and **Saturday 9:00 PM Weekly Summary** with Android (`androidx`/boot receivers) & iOS `UNUserNotificationCenter` support.
+- **Adaptive Themes & Compact Layout (Mobile)**:
+  - Smooth radial Light / Dark / System theme burst animation (`ThemeExplosionEffect`) synchronized with transparent status bars (`effectiveSystemOverlayDark`).
+  - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls (Logo/Home trigger, Notification Bell, Bottom Nav) clean and legible.
 
----
+### 2. Administrator Control Center (`/in-out-manager` & Mobile Admin Shield)
+- **Database Telemetry & Quota Monitoring**: Aggregate `.count()` metrics across `users`, `accounts`, `transactions`, `trash`, and `apiKeys` with `24h` / `7d` / `30d` / custom timeframe views.
+- **User Access Control**: Live user search/sorting, user balance/profile inspection, instant **Active / Disabled** toggling (primary root admin protected), and bulk trash/delete tools.
+- **Trash Bin & Safe Recovery**: 30-day soft-delete archive with schema-validated restore (`restoreFromTrashItem` avoids double-counting bulk-trashed account balances), permanent delete, and chunked `WriteBatch` cleanup.
+- **Admin Delegation**: Grant or revoke delegated administrator access by email, or transfer primary ownership.
+- **API Key Manager**: Generate `iom_...` keys using cryptographically secure randomness (`Random.secure()` on Mobile, `crypto.getRandomValues()` on Web), toggle active status, set scopes (`read`, `write`, `admin`), and configure per-minute rate limits.
 
-### ⚡ 3. Dedicated Admin Portal (`/in-out-manager`)
-
-Accessible to authorized administrators with instant sub-second page navigation and dedicated refresh triggers on every page:
-* **Database Telemetry & Observability:**
-  * Live tracking of Firestore Reads, Writes, and Deletes against Spark/Blaze quotas.
-  * Storage footprint meter: Occupied storage (KB/MB) vs. Available capacity (1.00 GB).
-  * Collection-level storage breakdown donuts (`transactions`, `users`, `accounts`, `trash`, `apiKeys`).
-* **User Management (`/in-out-manager/users`):**
-  * Real-time user directory, balance inspections, and status toggles (Active / Disabled).
-  * Direct admin delegation: Add admin access to any Gmail ID directly.
-* **Trash Bin & Safe Recovery (`/in-out-manager/trash`):**
-  * Schema-validated item restoration: Safely maps transaction types (`income`, `expense`, `transfer`) and restores account balances without permission errors.
-  * Irreversible empty trash with confirmation acknowledgment.
-* **System Settings & Danger Zone:**
-  * Version telemetry, maintenance mode switch, and master admin password security.
-
----
-
-### 🔌 4. External REST API (`/api/*`)
-
-External websites, scripts, AI agents, and third-party platforms can securely interact with IN & OUT using active API keys generated in the Admin Portal (`iom_...`):
-
+### 3. External REST API (`api/index.js`)
 | Endpoint | Method | Required Scope | Description |
 |---|---|---|---|
-| `/api/verify` | `GET` | Any | Verifies API key status, name, rate limit, and permissions |
-| `/api/transactions?userId={id}` | `GET` | `read` / `admin` | Reads latest transactions for a user |
-| `/api/transactions` | `POST` | `write` / `admin` | Creates a new transaction and updates account balance |
-| `/api/accounts?userId={id}` | `GET` | `read` / `admin` | Retrieves all accounts and current balances |
-| `/api/accounts` | `POST` | `write` / `admin` | Creates a new user account |
-| `/api/summary?userId={id}` | `GET` | `read` / `admin` | Fetches total balance, recent income, and expenses |
+| `/api/verify` | `GET` | Any | Verifies API key validity, scopes, and rate-limit quota |
+| `/api/transactions?userId={id}&limit=50` | `GET` | `read` / `admin` | Fetches latest transactions (clamped `1..100`) |
+| `/api/transactions` | `POST` | `write` / `admin` | Atomically creates transaction (`runTransaction`) and updates balances |
+| `/api/accounts?userId={id}` | `GET` | `read` / `admin` | Lists accounts and balances for a user |
+| `/api/accounts` | `POST` | `write` / `admin` | Creates an account with sanitized name and bounded non-negative balance |
+| `/api/summary?userId={id}` | `GET` | `read` / `admin` | Returns total balance, recent totals, and counts |
 
-**Example External Request:**
-```javascript
-// Reading from another website
-fetch("https://your-domain/api/transactions?userId=USER_ID", {
-  headers: {
-    "x-api-key": "iom_YOUR_ACTIVE_API_KEY"
-  }
-})
-.then(res => res.json())
-.then(data => console.log(data));
+> **Serverless Production Note**: Because `firestore.rules` restricts `/apiKeys` and `/users/{userId}` to authenticated owners/admins, deploying `/api/*` in production with strict rules requires upgrading `api/index.js` to use `firebase-admin` with service account credentials (`FIREBASE_SERVICE_ACCOUNT`), and optionally restricting CORS origins via `ALLOWED_ORIGIN`.
+
+---
+
+## 🛡️ Security Architecture
+
+- **Firestore Security Rules (`firestore.rules`)**:
+  - Strict owner isolation (`isOwner(userId)`) and verified admin checks (`isVerifiedAdmin()` verifying `email_verified == true` and authorized admin membership) on `/users/{userId}` and subcollections (`accounts`, `transactions`, `trash`, `notifications`).
+  - Field-level privilege-escalation lock preventing users from modifying `role`, `status`, `disabled`, or `statusUpdatedAt` on their own `/users/{uid}` profile.
+  - Admin-only read/write on `/apiKeys` and global `/trash`, authenticated-only reads and admin-only writes on `/adminConfig`.
+  - Schema enforcement on both `create` and `update` for transactions (`amount > 0 && amount <= 10000000`, `type in ['income', 'expense', 'transfer']`).
+- **Hardened Admin Authentication**:
+  - Requires real Firebase Auth credentials (Email/Password or verified Google Sign-In session) — no hardcoded bypass passwords, anonymous auth backdoors, or unsigned `localStorage` sessions.
+  - Critical Danger Zone actions require password re-authentication or Google re-verification.
+- **Anti-Spam & Validation Guards**:
+  - 20 transactions / 30-minute sliding-window limiter with 1-hour cooldown (`SharedPreferences` on Mobile, `localStorage` on Web).
+  - Non-corrupting XSS sanitization stripping `<script>`, HTML tags, `javascript:` URIs, and inline event handlers cleanly without mangling `&` or apostrophes into HTML entities.
+
+---
+
+## ⚡ Performance & App Size Optimizations
+
+- **Mobile (Android Release APK)**:
+  - Built per-ABI (`--target-platform android-arm64 --split-per-abi`) with Dart code obfuscation and split debug symbols (`--obfuscate --split-debug-info`).
+  - Enabled R8 full mode (`android.enableR8.fullMode=true`), shrink resources (`isShrinkResources = true`), targeted consumer ProGuard rules (removed blanket `-keep` wildcards), explicit `res/raw/keep.xml` drawables, `localeFilters = ["en"]`, Java metadata excludes, and `useLegacyPackaging = true` native `.so` compression.
+  - Removed unused `cupertino_icons` font (`~116 KB` saved) and switched timezone database to `latest_10y` (`~830 KB` smaller Dart TZ table source).
+  - Eliminated O(G × N) per-scroll `DateFormat` allocations, cached `O(1)` account lookups in `BudgetProvider`, and guarded root notification callbacks.
+- **Web Production Bundle (Vite 8 / Rolldown)**:
+  - Explicit `manualChunks` (`react-vendor`, `firebase`, `recharts`, `framer-motion`, `lucide-react`, `date-fns`, `router`) so heavy chart libraries (`recharts` ~393 KB) are **never** preloaded on the initial login route.
+  - Lazy-loaded pages (`Login`, `Navigation`, `Dashboard`, `Transactions`, `Accounts`, Admin routes) and Dashboard/Account modals (`React.lazy` + `Suspense`), reducing the main entry JS chunk to `~40 KB` (~14 KB gzip).
+
+---
+
+## 🚀 How to Run & Build Guide
+
+### Prerequisites
+- **Node.js** `>= 20` and **npm**
+- **Flutter SDK** `>= 3.x` (Dart `^3.12.1`) + **Android Studio / SDK** (JDK 17)
+- **macOS + Xcode 15+ + CocoaPods** (required only for compiling iOS builds)
+- **Firebase CLI** (`npm i -g firebase-tools`) if deploying `firestore.rules`
+
+### 1. Environment Configuration (Web)
+1. Copy the example environment template and add your Firebase Web config:
+   ```bash
+   cp .env.example .env
+   ```
+2. Install dependencies and run the dev server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Verify lint & production build:
+   ```bash
+   npm run lint
+   npm run build
+   ```
+
+### 2. Deploy Firestore Security Rules
+```bash
+firebase deploy --only firestore:rules
 ```
 
+### 3. Run & Build Mobile App (Android)
+```bash
+cd mobile_app
+flutter pub get
+flutter analyze
+flutter test
+```
+Build the compact obfuscated ARM64 release APK and replace it in `output/apk/`:
+```bash
+flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/app/outputs/symbols
+cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../output/apk/app-arm64-v8a-release.apk
+```
+> **Play Store Signing Note**: `mobile_app/android/app/build.gradle.kts` uses debug signing for local APK sideloading; configure a release keystore via `android/key.properties` before distributing on Google Play.
+
+### 4. Build & Run on iOS (macOS + Xcode or GitHub Actions)
+
+#### Option A: Cloud Build without a MacBook (Unsigned `.ipa` via GitHub Actions)
+- A workflow is included at `.github/workflows/build-ios-ipa.yml` (`macos-latest`).
+- Push to `main` (or trigger **Actions -> Build Unsigned iOS IPA -> Run workflow**) on GitHub to build and download `In-Out-unsigned.ipa` from the workflow **Artifacts**.
+- *(Optional for Google Sign-In on iOS)* Add a GitHub repository secret named `GOOGLE_SERVICE_INFO_PLIST_BASE64` containing the Base64-encoded contents of your iOS `GoogleService-Info.plist` (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("GoogleService-Info.plist"))` in PowerShell).
+- Because Apple restricts direct `.ipa` sideloading, share `In-Out-unsigned.ipa` with iPhone testers to install via **Sideloadly** or **AltStore** (free Apple ID, re-signs every 7 days).
+
+#### Option B: Local Build on macOS + Xcode
+1. Download `GoogleService-Info.plist` from **Firebase Console -> Project Settings -> iOS App** (`com.inout.budgetmanager.mobileApp`) and add it to `mobile_app/ios/Runner/Runner.xcodeproj` via Xcode (`Copy items if needed`).
+2. For Google Sign-In on iOS, copy `REVERSED_CLIENT_ID` from `GoogleService-Info.plist` into `mobile_app/ios/Runner/Info.plist` under `CFBundleURLTypes -> CFBundleURLSchemes`.
+3. Install CocoaPods & run (requires iOS `15.0+` — already configured in `ios/Podfile` and `Runner.xcodeproj`):
+   ```bash
+   cd mobile_app
+   flutter clean
+   flutter pub get
+   cd ios && pod install --repo-update && cd ..
+   flutter run -d ios
+   ```
+
 ---
 
-## 📱 Mobile App (Android APK) Build & Optimization
+## 📂 Project Structure
 
-The native Android app is built with extreme optimization for high performance and low storage footprint:
-* **AOT Release Compilation:** Fully ahead-of-time compiled native ARM64 machine code.
-* **Code Shrinking & R8 Full Mode:** Proguard optimization passes, dead code elimination, and method inlining.
-* **Per-ABI Splitting:** Eliminates multi-architecture fat binary bloat, producing a compact target APK (~10-15 MB).
-* **Debug Symbol Stripping:** Bytecode obfuscation (`--obfuscate`) with external symbol splitting (`--split-debug-info`).
-
----
-
-## 🛠️ Tech Stack Summary
-
-| Component | Technology | Purpose |
-|---|---|---|
-| **Web Frontend** | React 19, Tailwind CSS 4, Framer Motion 12 | Responsive Single Page Application |
-| **Web Bundler** | Vite 8 (Rolldown) | High-speed production build & code splitting |
-| **Mobile App** | Flutter 3.x, Material 3, Provider | Native 60+ FPS Android & iOS experience |
-| **Database & Auth** | Google Firebase (Auth & Cloud Firestore) | Multi-tab persistent local cache & real-time streams |
-| **Data Visuals** | Recharts 3 (Web), FL Chart 1.3 (Mobile) | Dynamic financial graphs and telemetry charts |
-| **Serverless API** | Vercel Serverless Functions / Node.js ESM | Secure REST API gateway with API Key validation |
+```text
+in-out-budget-manager/
+├── .github/workflows/           # GitHub Actions macOS unsigned .ipa CI workflow
+├── api/index.js                 # Vercel Serverless REST API gateway
+├── firestore.rules              # Locked-down owner/admin Firestore rules
+├── vite.config.js               # Vite 8 Rolldown manual chunk configuration
+├── src/                         # React 19 Web Application (User + Admin Portal)
+├── mobile_app/
+│   ├── lib/                     # Flutter 3.x (Android & iOS) source code
+│   ├── android/                 # Android Gradle (R8 full mode, ABI splits, KEEP rules)
+│   ├── ios/                     # iOS Runner (Podfile 15.0+, AppDelegate UNUserNotificationCenter, branded icons)
+│   └── test/                    # Flutter unit & widget regression tests
+└── output/apk/                  # Ready-to-install ARM64 release APK
+```

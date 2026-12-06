@@ -1,62 +1,47 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { format } from "date-fns";
 import { X, ArrowUpRight, ArrowDownRight, RefreshCw, AlertCircle } from "lucide-react";
+import { getEffectiveCategories } from "../firebase/firestoreService";
+import CategoryField from "./CategoryField";
 
-const EditTransactionModal = ({ transaction, accounts, isOpen, onClose, onSave }) => {
-  const { currencySymbol } = useAuth();
+const EditTransactionModal = ({
+  transaction,
+  accounts,
+  isOpen,
+  onClose,
+  onSave,
+  onCategoriesSynced,
+}) => {
+  const { currencySymbol, userProfile } = useAuth();
   const touchStartY = useRef(null);
 
-  const [type, setType] = useState("expense");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("");
-  const [fromAccountId, setFromAccountId] = useState("");
-  const [toAccountId, setToAccountId] = useState("");
-  const [date, setDate] = useState("");
-  const [description, setDescription] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const categories = {
-    income: ["Salary", "Freelance", "Investment", "Gift", "Other"],
-    expense: [
-      "Food",
-      "Transport",
-      "Entertainment",
-      "Shopping",
-      "Bills",
-      "Healthcare",
-      "Education",
-      "Other",
-    ],
+  const resolveInitialDate = (tx) => {
+    if (!tx?.date) return new Date().toISOString().split("T")[0];
+    try {
+      const d =
+        tx.date instanceof Date
+          ? tx.date
+          : tx.date?.toDate
+          ? tx.date.toDate()
+          : new Date(tx.date);
+      return format(d, "yyyy-MM-dd");
+    } catch {
+      return new Date().toISOString().split("T")[0];
+    }
   };
 
-  useEffect(() => {
-    if (transaction) {
-      setType(transaction.type || "expense");
-      setAmount(transaction.amount !== undefined ? String(transaction.amount) : "");
-      setCategory(transaction.category || "");
-      setFromAccountId(transaction.fromAccountId || "");
-      setToAccountId(transaction.toAccountId || "");
-      setDescription(transaction.description || "");
-      setError("");
-
-      if (transaction.date) {
-        try {
-          const d = transaction.date instanceof Date 
-            ? transaction.date 
-            : transaction.date?.toDate 
-            ? transaction.date.toDate() 
-            : new Date(transaction.date);
-          setDate(format(d, "yyyy-MM-dd"));
-        } catch {
-          setDate(new Date().toISOString().split("T")[0]);
-        }
-      } else {
-        setDate(new Date().toISOString().split("T")[0]);
-      }
-    }
-  }, [transaction]);
+  const [type, setType] = useState(() => transaction?.type || "expense");
+  const [amount, setAmount] = useState(() =>
+    transaction?.amount !== undefined ? String(transaction.amount) : ""
+  );
+  const [category, setCategory] = useState(() => transaction?.category || "");
+  const [fromAccountId, setFromAccountId] = useState(() => transaction?.fromAccountId || "");
+  const [toAccountId, setToAccountId] = useState(() => transaction?.toAccountId || "");
+  const [date, setDate] = useState(() => resolveInitialDate(transaction));
+  const [description, setDescription] = useState(() => transaction?.description || "");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   if (!isOpen || !transaction) return null;
 
@@ -109,9 +94,6 @@ const EditTransactionModal = ({ transaction, accounts, isOpen, onClose, onSave }
       setLoading(false);
     }
   };
-
-  // Helper to get account balance
-  const getAccount = (id) => accounts.find((a) => a.id === id);
 
   return (
     <div 
@@ -179,9 +161,10 @@ const EditTransactionModal = ({ transaction, accounts, isOpen, onClose, onSave }
               <button
                 type="button"
                 onClick={() => {
+                  const incomeCats = getEffectiveCategories("income", userProfile);
                   setType("income");
-                  if (category === "Transfer" || !categories.income.includes(category)) {
-                    setCategory("Salary");
+                  if (category === "Transfer" || !incomeCats.includes(category)) {
+                    setCategory(incomeCats[0] || "Salary");
                   }
                 }}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition ${
@@ -196,9 +179,10 @@ const EditTransactionModal = ({ transaction, accounts, isOpen, onClose, onSave }
               <button
                 type="button"
                 onClick={() => {
+                  const expenseCats = getEffectiveCategories("expense", userProfile);
                   setType("expense");
-                  if (category === "Transfer" || !categories.expense.includes(category)) {
-                    setCategory("Food");
+                  if (category === "Transfer" || !expenseCats.includes(category)) {
+                    setCategory(expenseCats[0] || "Food");
                   }
                 }}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition ${
@@ -298,23 +282,12 @@ const EditTransactionModal = ({ transaction, accounts, isOpen, onClose, onSave }
                 <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                   Category
                 </label>
-                <select
+                <CategoryField
+                  type={type}
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
-                  required
-                >
-                  <option value="">Select Category</option>
-                  {categories[type]?.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                  {/* Preserve custom category if it exists and not in default list */}
-                  {category && !categories[type]?.includes(category) && category !== "Transfer" && (
-                    <option value={category}>{category}</option>
-                  )}
-                </select>
+                  onChange={setCategory}
+                  onCategoriesSynced={onCategoriesSynced}
+                />
               </div>
 
               <div>

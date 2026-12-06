@@ -257,7 +257,12 @@ class NotificationSheet extends StatelessWidget {
                     )
                   : ListView.separated(
                       controller: scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        8,
+                        16,
+                        MediaQuery.paddingOf(context).bottom + 16,
+                      ),
                       itemCount: notifications.length,
                       separatorBuilder: (_, index) => const SizedBox(height: 6),
                       itemBuilder: (context, index) {

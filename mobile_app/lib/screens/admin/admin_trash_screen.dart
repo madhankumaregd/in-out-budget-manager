@@ -181,7 +181,7 @@ class AdminTrashScreen extends StatelessWidget {
                     physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                   itemCount: trashItems.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (ctx, index) {
                     final item = trashItems[index];
                     final amountNum = (item.data['amount'] as num?)?.toDouble() ??
@@ -204,7 +204,7 @@ class AdminTrashScreen extends StatelessWidget {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
+                                  color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
@@ -233,10 +233,10 @@ class AdminTrashScreen extends StatelessWidget {
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                           decoration: BoxDecoration(
                                             color: item.type == 'account'
-                                                ? AppColors.primaryIndigo.withOpacity(0.2)
+                                                ? AppColors.primaryIndigo.withValues(alpha: 0.2)
                                                 : (item.data['type'] == 'income'
-                                                    ? AppColors.incomeGreen.withOpacity(0.2)
-                                                    : AppColors.expenseRed.withOpacity(0.2)),
+                                                    ? AppColors.incomeGreen.withValues(alpha: 0.2)
+                                                    : AppColors.expenseRed.withValues(alpha: 0.2)),
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(

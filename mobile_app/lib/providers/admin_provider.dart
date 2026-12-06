@@ -74,8 +74,12 @@ class AdminProvider extends ChangeNotifier {
         return false;
       }
 
-      if (password != 'admin123' && password.length < 6) {
-        _authError = 'Invalid administrator password';
+      final ok = await _adminService.verifyAdminCredentials(
+        email: clean,
+        password: password,
+      );
+      if (!ok) {
+        _authError = 'Invalid administrator email or password.';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -90,7 +94,35 @@ class AdminProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _authError = e.toString();
+      _authError = e.toString().replaceFirst('Exception: ', '');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> authenticateCurrentSession(String email) async {
+    _isLoading = true;
+    _authError = null;
+    notifyListeners();
+
+    try {
+      final ok = await _adminService.verifyCurrentSessionIsAuthorizedAdmin();
+      if (!ok) {
+        _authError = 'Current session is not verified as an administrator.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+      _isAuthenticated = true;
+      _adminEmail = email.toLowerCase().trim();
+      _isLoading = false;
+      _bindAdminStreams();
+      await fetchAnalytics();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _authError = e.toString().replaceFirst('Exception: ', '');
       _isLoading = false;
       notifyListeners();
       return false;
@@ -257,6 +289,9 @@ class AdminProvider extends ChangeNotifier {
   Future<bool> verifyAdminPassword(String password) =>
       _adminService.verifyAdminPassword(password);
 
+  Future<bool> verifyAdminWithGoogle() =>
+      _adminService.verifyAdminWithGoogle();
+
   Future<void> restoreTrashItem(TrashItemModel item) async {
     await _adminService.restoreFromTrashItem(item);
     final items = await _adminService.fetchAllTrashOnce();
@@ -335,7 +370,11 @@ class AdminProvider extends ChangeNotifier {
   }
 
   Future<void> permanentDeleteTrashItem(TrashItemModel item) async {
-    await _adminService.permanentDeleteTrash(item.userId, item.id);
+    await _adminService.permanentDeleteTrash(
+      item.userId,
+      item.id,
+      originalId: item.originalId,
+    );
     _trashItems.removeWhere((i) => i.id == item.id);
     notifyListeners();
   }

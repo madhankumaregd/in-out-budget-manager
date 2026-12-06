@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import 'anchored_dropdown_field.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class AddAccountSheet extends StatefulWidget {
@@ -56,13 +57,23 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
       return;
     }
 
-    final balance = double.tryParse(_balanceController.text.trim()) ?? 0.0;
+    final rawBalance = _balanceController.text.trim();
+    double balance = 0.0;
+    if (rawBalance.isNotEmpty) {
+      final parsed = double.tryParse(rawBalance);
+      if (parsed == null || !parsed.isFinite || parsed < 0) {
+        setState(() => _error = 'Please enter a valid non-negative initial balance');
+        return;
+      }
+      balance = (parsed * 100).round() / 100.0;
+    }
 
     setState(() => _isLoading = true);
     try {
       await widget.onSave(name, _selectedType, balance);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');
         _isLoading = false;
@@ -116,13 +127,12 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
             filled: true,
             fillColor: inputBg,
           ),
-          autofocus: true,
         ),
 
         const SizedBox(height: 14),
 
         // ── Type ──
-        DropdownButtonFormField<String>(
+        AnchoredDropdownField<String>(
           value: _selectedType,
           dropdownColor: dropdownBg,
           style: TextStyle(color: textPrimary, fontSize: 14),
@@ -132,7 +142,7 @@ class _AddAccountSheetState extends State<AddAccountSheet> {
             fillColor: inputBg,
           ),
           items: AppConstants.accountTypes.map((t) {
-            return DropdownMenuItem(
+            return AnchoredDropdownOption(
               value: t['id']!,
               child: Text(t['label']!, style: TextStyle(color: textPrimary)),
             );

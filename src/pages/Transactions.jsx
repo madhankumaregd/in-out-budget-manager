@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import EditTransactionModal from "../components/EditTransactionModal";
+import { isInitialBalanceTx } from "../utils/budgetHelpers";
 
 const Transactions = () => {
   const { currentUser, currencySymbol } = useAuth();
@@ -77,7 +78,6 @@ const Transactions = () => {
   useEffect(() => {
     if (!currentUser) return;
     let isMounted = true;
-    setLoading(true);
 
     const load = async () => {
       try {
@@ -106,7 +106,7 @@ const Transactions = () => {
     return () => {
       isMounted = false;
     };
-  }, [currentUser]);
+  }, [currentUser, currencySymbol]);
 
   const getAccountName = (accountId) => {
     const account = accounts.find((acc) => acc.id === accountId);
@@ -178,9 +178,10 @@ const Transactions = () => {
     const isLeftSwipe = distance > minSwipeDistance;
     const isRightSwipe = distance < -minSwipeDistance;
 
-    if (isLeftSwipe) {
+    // Consistent across Dashboard, Popups, and Mobile: swipe right -> past, swipe left -> future
+    if (isRightSwipe) {
       handlePrevMonth();
-    } else if (isRightSwipe) {
+    } else if (isLeftSwipe) {
       handleNextMonth();
     }
   };
@@ -224,11 +225,12 @@ const Transactions = () => {
     return match;
   });
 
-  // Calculate monthly stats for month navigation bar
+  // Calculate monthly stats for month navigation bar (excluding opening/initial balance)
   const getMonthStats = (txList) => {
     let income = 0;
     let expense = 0;
     txList.forEach((t) => {
+      if (isInitialBalanceTx(t)) return;
       if (t.type === "income") income += t.amount;
       if (t.type === "expense") expense += t.amount;
     });
@@ -877,13 +879,17 @@ const Transactions = () => {
       </div>
 
       {/* Edit Transaction Modal */}
-      <EditTransactionModal
-        isOpen={Boolean(editingTransaction)}
-        transaction={editingTransaction}
-        accounts={accounts}
-        onClose={() => setEditingTransaction(null)}
-        onSave={handleSaveEdit}
-      />
+      {editingTransaction && (
+        <EditTransactionModal
+          key={editingTransaction.id}
+          isOpen={Boolean(editingTransaction)}
+          transaction={editingTransaction}
+          accounts={accounts}
+          onClose={() => setEditingTransaction(null)}
+          onSave={handleSaveEdit}
+          onCategoriesSynced={fetchData}
+        />
+      )}
     </div>
   );
 };

@@ -188,6 +188,22 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<int> renameCategory({
+    required String type,
+    required String oldCategory,
+    required String newCategory,
+  }) async {
+    if (_currentUser == null) return 0;
+    final updatedCount = await _firestoreService.renameCategory(
+      userId: _currentUser!.uid,
+      type: type,
+      oldCategory: oldCategory,
+      newCategory: newCategory,
+    );
+    notifyListeners();
+    return updatedCount;
+  }
+
   void clearDisabledNotice() {
     _accountDisabledNotice = false;
     notifyListeners();

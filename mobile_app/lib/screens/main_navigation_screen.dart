@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -27,6 +29,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late final ValueNotifier<int> _tabIndexNotifier;
   final GlobalKey<ThemeExplosionEffectState> _explosionKey = GlobalKey();
   final GlobalKey<NavigatorState> _nestedNavKey = GlobalKey<NavigatorState>();
+  String? _lastNotifEvalSig;
 
   final List<Widget> _screens = const [
     DashboardScreen(key: PageStorageKey('dashboard_screen_tab')),
@@ -56,29 +59,35 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
     if (_tabIndexNotifier.value != index) {
       _tabIndexNotifier.value = index;
-      setState(() {});
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final themeProv = context.watch<ThemeProvider>();
+    final currencySymbol =
+        context.select<AuthProvider, String>((a) => a.currencySymbol);
     final budget = context.watch<BudgetProvider>();
     final isDark = themeProv.isDark(context);
 
-    // Trigger intelligent notifications evaluation once data is ready
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        if (!budget.isLoading &&
-            (budget.accounts.isNotEmpty || budget.transactions.isNotEmpty)) {
-          context.read<NotificationProvider>().evaluate(
-                accounts: budget.accounts,
-                transactions: budget.transactions,
-                currencySymbol: '₹',
-              );
-        }
+    // Trigger intelligent notification evaluation only when data signature changes
+    if (!budget.isLoading &&
+        (budget.accounts.isNotEmpty || budget.transactions.isNotEmpty)) {
+      final sig =
+          '${budget.accounts.length}:${budget.transactions.length}:${budget.totalBalance.toStringAsFixed(2)}:$currencySymbol';
+      if (_lastNotifEvalSig != sig) {
+        _lastNotifEvalSig = sig;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            context.read<NotificationProvider>().evaluate(
+                  accounts: budget.accounts,
+                  transactions: budget.transactions,
+                  currencySymbol: currencySymbol,
+                );
+          }
+        });
       }
-    });
+    }
 
     // Pure white in light mode, deep black in dark mode for seamless status bar integration
     final barBgColor = isDark ? Colors.black : Colors.white;
@@ -97,10 +106,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           }
           if (_tabIndexNotifier.value != 0) {
             _tabIndexNotifier.value = 0;
-            setState(() {});
             return;
           }
-          SystemNavigator.pop();
+          if (!kIsWeb && !Platform.isIOS) {
+            SystemNavigator.pop();
+          }
         },
         child: Scaffold(
           backgroundColor: scaffoldBgColor,
@@ -141,12 +151,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           top: false,
           child: SizedBox(
             height: 64,
-            child: Row(
-              children: [
-                _buildNavItem(0, Icons.dashboard_rounded, 'Dashboard', isDark),
-                _buildNavItem(1, Icons.history_rounded, 'Transactions', isDark),
-                _buildNavItem(2, Icons.account_balance_wallet_rounded, 'Accounts', isDark),
-              ],
+            child: ValueListenableBuilder<int>(
+              valueListenable: _tabIndexNotifier,
+              builder: (_, activeTab, _) => Row(
+                children: [
+                  _buildNavItem(0, Icons.dashboard_rounded, 'Dashboard', isDark, activeTab),
+                  _buildNavItem(1, Icons.history_rounded, 'Transactions', isDark, activeTab),
+                  _buildNavItem(2, Icons.account_balance_wallet_rounded, 'Accounts', isDark, activeTab),
+                ],
+              ),
             ),
           ),
         ),
@@ -156,8 +169,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
-    final isSelected = _tabIndexNotifier.value == index;
+  Widget _buildNavItem(int index, IconData icon, String label, bool isDark, int activeTab) {
+    final isSelected = activeTab == index;
     final unselectedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Expanded(

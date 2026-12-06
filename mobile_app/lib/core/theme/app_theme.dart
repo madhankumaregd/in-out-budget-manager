@@ -15,7 +15,6 @@ class AppTheme {
         surface: AppColors.surfaceWhite,
         error: AppColors.expenseRed,
       ),
-      fontFamily: 'Roboto',
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -110,7 +109,6 @@ class AppTheme {
         error: AppColors.expenseRed,
         onSurface: Colors.white,
       ),
-      fontFamily: 'Roboto',
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF0F172A),
         elevation: 0,

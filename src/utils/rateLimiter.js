@@ -24,7 +24,9 @@ const getStoredState = (userId) => {
         restrictedUntil: typeof parsed.restrictedUntil === "number" ? parsed.restrictedUntil : 0,
       };
     }
-  } catch (_) {}
+  } catch {
+    // Ignore storage read failure
+  }
   return { timestamps: [], restrictedUntil: 0 };
 };
 
@@ -37,7 +39,9 @@ const saveState = (userId, state) => {
   if (typeof window === "undefined" || !window.localStorage) return;
   try {
     window.localStorage.setItem(`tx_rate_limit_${userId}`, JSON.stringify(state));
-  } catch (_) {}
+  } catch {
+    // Ignore quota failure
+  }
 };
 
 /**
@@ -109,7 +113,7 @@ export const checkTransactionRate = (userId) => {
  * Record a successful transaction for rate limiting.
  * @param {string} userId
  */
-export const recordTransaction = (userId) => {
+export const recordTransaction = (userId, count = 1) => {
   if (!userId) return;
 
   const now = Date.now();
@@ -117,10 +121,13 @@ export const recordTransaction = (userId) => {
   const state = getStoredState(userId);
 
   const updatedTimestamps = state.timestamps.filter((t) => t > cutoff);
-  updatedTimestamps.push(now);
+  const steps = Math.max(1, Number(count) || 1);
+  for (let i = 0; i < steps; i++) {
+    updatedTimestamps.push(now);
+  }
 
   let restrictedUntil = state.restrictedUntil;
-  if (updatedTimestamps.length > MAX_ACTIONS) {
+  if (updatedTimestamps.length >= MAX_ACTIONS) {
     restrictedUntil = now + LOCKOUT_MS;
   }
 

@@ -28,8 +28,6 @@ import {
   Server,
   Layers,
   CheckCircle2,
-  AlertTriangle,
-  ArrowUpRight,
   TrendingUp,
 } from "lucide-react";
 
@@ -42,22 +40,19 @@ const FILTER_OPTIONS = [
 
 const AdminDashboard = () => {
   const [filter, setFilter] = useState("days");
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
+  const [customStart, setCustomStart] = useState(() => {
+    const start = new Date();
+    start.setDate(start.getDate() - 7);
+    return start.toISOString().split("T")[0];
+  });
+  const [customEnd, setCustomEnd] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [chartType, setChartType] = useState("area"); // 'area' | 'bar'
   const [lastUpdated, setLastUpdated] = useState(new Date());
-
-  // Initialize custom dates with reasonable defaults (past 7 days)
-  useEffect(() => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - 7);
-    setCustomEnd(end.toISOString().split("T")[0]);
-    setCustomStart(start.toISOString().split("T")[0]);
-  }, []);
 
   const fetchAnalytics = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -80,8 +75,16 @@ const AdminDashboard = () => {
   };
 
   useEffect(() => {
-    fetchAnalytics();
-  }, [filter]);
+    let active = true;
+    const load = async () => {
+      if (!active) return;
+      await fetchAnalytics();
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleApplyCustomRange = () => {
     if (!customStart || !customEnd) return;

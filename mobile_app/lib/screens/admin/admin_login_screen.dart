@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
 import '../../providers/admin_provider.dart';
 import '../../providers/auth_provider.dart';
 
@@ -25,8 +24,31 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final auth = context.read<AuthProvider>();
     if (auth.currentUser != null) {
       _emailController.text = auth.currentUser!.email ?? '';
+    }
+  }
+
+  Future<void> _handleCurrentSessionEnter() async {
+    final auth = context.read<AuthProvider>();
+    final email = auth.currentUser?.email ?? '';
+    if (email.isEmpty) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final adminProv = context.read<AdminProvider>();
+    final success = await adminProv.authenticateCurrentSession(email);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (success) {
+      Navigator.pushReplacementNamed(context, '/admin');
     } else {
-      _emailController.text = AppConstants.primaryAdminEmail;
+      setState(() {
+        _errorMessage =
+            adminProv.authError ?? 'Access Denied: You do not have administrator permissions.';
+      });
     }
   }
 
@@ -58,7 +80,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     if (!mounted) return;
     if (success) {
-      Navigator.pushReplacementNamed(context, '/admin/panel');
+      Navigator.pushReplacementNamed(context, '/admin');
     } else {
       setState(() {
         _errorMessage = adminProv.authError ?? 'Access Denied: You do not have administrator permissions.';
@@ -82,7 +104,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 border: Border.all(color: AppColors.adminBorder),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: Colors.black.withValues(alpha: 0.5),
                     blurRadius: 30,
                     offset: const Offset(0, 10),
                   ),
@@ -103,7 +125,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF8B5CF6).withOpacity(0.3),
+                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.3),
                           blurRadius: 16,
                           offset: const Offset(0, 4),
                         ),
@@ -134,8 +156,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.expenseRed.withOpacity(0.12),
-                        border: Border.all(color: AppColors.expenseRed.withOpacity(0.4)),
+                        color: AppColors.expenseRed.withValues(alpha: 0.12),
+                        border: Border.all(color: AppColors.expenseRed.withValues(alpha: 0.4)),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -270,9 +292,50 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  // Direct session verification if already signed in as verified admin
+                  Builder(
+                    builder: (ctx) {
+                      final auth = ctx.watch<AuthProvider>();
+                      final email = auth.currentUser?.email;
+                      if (email != null &&
+                          auth.currentUser!.emailVerified &&
+                          auth.isUserAdmin) {
+                        return Column(
+                          children: [
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                onPressed: _isLoading ? null : _handleCurrentSessionEnter,
+                                icon: const Icon(Icons.verified_user_rounded, size: 18),
+                                label: Flexible(
+                                  child: Text(
+                                    'Continue as $email',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  side: BorderSide(color: AppColors.adminPrimary.withValues(alpha: 0.6)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+
                   // Back to App Button
                   TextButton.icon(
-                    onPressed: () => Navigator.pushReplacementNamed(context, '/dashboard'),
+                    onPressed: () => Navigator.of(context, rootNavigator: true)
+                        .pushNamedAndRemoveUntil('/auth', (_) => false),
                     icon: const Icon(Icons.arrow_back_rounded, size: 16, color: Colors.grey),
                     label: const Text(
                       'Back to User Application',

@@ -10,10 +10,12 @@ class BudgetProvider extends ChangeNotifier {
   final FirestoreService _firestoreService = FirestoreService();
 
   String? _currentUserId;
+  String _currencySymbol = '₹';
   StreamSubscription<List<AccountModel>>? _accountsSub;
   StreamSubscription<List<TransactionModel>>? _transactionsSub;
 
   List<AccountModel> _accounts = [];
+  Map<String, AccountModel> _accountById = {};
   List<TransactionModel> _transactions = [];
 
   bool _isLoading = true;
@@ -59,7 +61,10 @@ class BudgetProvider extends ChangeNotifier {
   String get monthDisplayName => DateFormat('MMMM yyyy').format(_selectedMonth);
 
   // ─── Bind User Streams ───
-  void updateUser(String? userId) {
+  void updateUser(String? userId, {String? currencySymbol}) {
+    if (currencySymbol != null && currencySymbol.isNotEmpty) {
+      _currencySymbol = currencySymbol;
+    }
     if (_currentUserId == userId) return;
     _currentUserId = userId;
 
@@ -72,6 +77,7 @@ class BudgetProvider extends ChangeNotifier {
 
       _accountsSub = _firestoreService.getUserAccountsStream(userId).listen((accs) {
         _accounts = accs;
+        _accountById = {for (final a in accs) a.id: a};
         _isLoading = false;
         notifyListeners();
         _syncNotificationCheck();
@@ -86,10 +92,23 @@ class BudgetProvider extends ChangeNotifier {
       });
     } else {
       _accounts = [];
+      _accountById = {};
       _transactions = [];
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Force re-subscribes active streams for pull-to-refresh gestures.
+  Future<void> refreshData({String? currencySymbol}) async {
+    final uid = _currentUserId;
+    if (uid == null || uid.isEmpty) return;
+    if (currencySymbol != null && currencySymbol.isNotEmpty) {
+      _currencySymbol = currencySymbol;
+    }
+    _currentUserId = null;
+    updateUser(uid, currencySymbol: _currencySymbol);
+    await Future.delayed(const Duration(milliseconds: 250));
   }
 
   void setUser(String? userId) => updateUser(userId);
@@ -101,7 +120,7 @@ class BudgetProvider extends ChangeNotifier {
       userId: _currentUserId!,
       accounts: _accounts,
       transactions: _transactions,
-      currencySymbol: '₹',
+      currencySymbol: _currencySymbol,
     );
   }
 
@@ -430,6 +449,7 @@ class BudgetProvider extends ChangeNotifier {
     required String name,
     required String type,
     required double initialBalance,
+    String currency = 'INR',
   }) async {
     if (_currentUserId == null) return;
     await _firestoreService.createAccount(
@@ -437,6 +457,7 @@ class BudgetProvider extends ChangeNotifier {
       name: name,
       type: type,
       initialBalance: initialBalance,
+      currency: currency,
     );
   }
 
@@ -528,18 +549,7 @@ class BudgetProvider extends ChangeNotifier {
 
   String getAccountName(String? accountId) {
     if (accountId == null) return '—';
-    final acc = _accounts.firstWhere(
-      (a) => a.id == accountId,
-      orElse: () => AccountModel(
-        id: accountId,
-        name: 'Account',
-        type: 'other',
-        balance: 0,
-        currency: 'INR',
-        createdAt: DateTime.now(),
-      ),
-    );
-    return acc.name;
+    return _accountById[accountId]?.name ?? 'Account';
   }
 
   @override

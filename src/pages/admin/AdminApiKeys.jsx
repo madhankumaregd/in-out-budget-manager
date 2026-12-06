@@ -29,10 +29,6 @@ const AdminApiKeys = () => {
   const [visibleKeys, setVisibleKeys] = useState({});
   const [showDocs, setShowDocs] = useState(false);
 
-  useEffect(() => {
-    fetchKeys();
-  }, []);
-
   const fetchKeys = async () => {
     setLoading(true);
     try {
@@ -44,6 +40,13 @@ const AdminApiKeys = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const init = async () => {
+      await fetchKeys();
+    };
+    init();
+  }, []);
 
   const handleCreate = async () => {
     if (!newKeyName.trim()) {
@@ -61,7 +64,7 @@ const AdminApiKeys = () => {
       setCreatedKey(result.key);
       toast.success("API key created!");
       await fetchKeys();
-    } catch (error) {
+    } catch {
       toast.error("Failed to create API key");
     } finally {
       setCreating(false);
@@ -75,7 +78,7 @@ const AdminApiKeys = () => {
         currentState ? "Key deactivated" : "Key activated"
       );
       await fetchKeys();
-    } catch (error) {
+    } catch {
       toast.error("Failed to toggle key");
     }
   };
@@ -85,7 +88,7 @@ const AdminApiKeys = () => {
       await deleteApiKey(keyId);
       toast.success("API key deleted");
       await fetchKeys();
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete key");
     }
   };
@@ -96,7 +99,7 @@ const AdminApiKeys = () => {
       toast.success("All keys revoked");
       setShowRevokeAll(false);
       await fetchKeys();
-    } catch (error) {
+    } catch {
       toast.error("Failed to revoke keys");
     }
   };

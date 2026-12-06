@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import {
   getUserAccounts,
+  createAccount,
   updateAccount,
   deleteAccount,
   getUserTransactions,
@@ -24,10 +25,12 @@ import {
   ChevronRight,
   TrendingUp,
   Trash2,
+  Plus,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import AccountDetailModal from "../components/AccountDetailModal";
-import EditProfileModal from "../components/EditProfileModal";
+const AccountDetailModal = lazy(() => import("../components/AccountDetailModal"));
+const EditProfileModal = lazy(() => import("../components/EditProfileModal"));
+const AddAccountModal = lazy(() => import("../components/AddAccountModal"));
 
 const Accounts = () => {
   const { currentUser, userProfile, setUserProfile, currencySymbol, logout } =
@@ -39,8 +42,9 @@ const Accounts = () => {
   const [editingAccount, setEditingAccount] = useState(null);
   const [selectedDetailAccount, setSelectedDetailAccount] = useState(null);
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [showAddAccountModal, setShowAddAccountModal] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!currentUser) return;
     try {
       const [accountsData, transactionsData, profileData] = await Promise.all([
@@ -65,11 +69,26 @@ const Accounts = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentUser, currencySymbol, setUserProfile]);
 
   useEffect(() => {
-    fetchData();
-  }, [currentUser]);
+    const load = async () => {
+      await fetchData();
+    };
+    load();
+  }, [fetchData]);
+
+  const handleAddAccount = async (accountData) => {
+    try {
+      await createAccount(currentUser.uid, accountData);
+      await fetchData();
+      toast.success("Account created successfully!");
+    } catch (err) {
+      console.error("Error creating account:", err);
+      toast.error(err.message || "Failed to create account");
+      throw err;
+    }
+  };
 
   const handleUpdateAccount = async (accountId, updates) => {
     try {
@@ -107,8 +126,15 @@ const Accounts = () => {
 
   const handleUpdateProfile = async (updatedProfile) => {
     try {
-      await updateUserProfile(currentUser.uid, updatedProfile);
-      setUserProfile(updatedProfile);
+      const currencyMap = { INR: "₹", USD: "$", EUR: "€", GBP: "£" };
+      const payload = {
+        ...updatedProfile,
+        ...(updatedProfile.currency
+          ? { currencySymbol: currencyMap[updatedProfile.currency] || "₹" }
+          : {}),
+      };
+      await updateUserProfile(currentUser.uid, payload);
+      setUserProfile((prev) => ({ ...(prev || {}), ...payload }));
       toast.success("Profile updated successfully!");
     } catch (err) {
       console.error("Error updating profile:", err);
@@ -223,9 +249,18 @@ const Accounts = () => {
                 Click any account to view balance trend graph and recent activity
               </p>
             </div>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 font-semibold border border-violet-100">
-              {accounts.length} Account{accounts.length === 1 ? "" : "s"}
-            </span>
+            <div className="flex items-center space-x-2">
+              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 font-semibold border border-violet-100">
+                {accounts.length} Account{accounts.length === 1 ? "" : "s"}
+              </span>
+              <button
+                onClick={() => setShowAddAccountModal(true)}
+                className="flex items-center space-x-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm hover:opacity-95 transition"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Account</span>
+              </button>
+            </div>
           </div>
 
           {/* Accounts List */}
@@ -389,24 +424,36 @@ const Accounts = () => {
       </div>
 
       {/* ─── Account Detail Popup Modal (Graph, Value, Recent Tx, Edit, Delete, Swipe Down to Close) ─── */}
-      <AccountDetailModal
-        account={selectedDetailAccount}
-        isOpen={Boolean(selectedDetailAccount)}
-        onClose={() => setSelectedDetailAccount(null)}
-        transactions={transactions}
-        currencySymbol={currencySymbol}
-        onEdit={(accId) => setEditingAccount(accId)}
-        onDelete={(accId) => requestDeleteAccount(accId)}
-      />
+      <Suspense fallback={null}>
+        {selectedDetailAccount && (
+          <AccountDetailModal
+            key={selectedDetailAccount.id}
+            account={selectedDetailAccount}
+            isOpen={Boolean(selectedDetailAccount)}
+            onClose={() => setSelectedDetailAccount(null)}
+            transactions={transactions}
+            currencySymbol={currencySymbol}
+            onEdit={(accId) => setEditingAccount(accId)}
+            onDelete={(accId) => requestDeleteAccount(accId)}
+          />
+        )}
 
-      {showEditProfileModal && (
-        <EditProfileModal
-          initialProfile={userProfile}
-          fallbackEmail={currentUser?.email}
-          onClose={() => setShowEditProfileModal(false)}
-          onSave={handleUpdateProfile}
-        />
-      )}
+        {showEditProfileModal && (
+          <EditProfileModal
+            initialProfile={userProfile}
+            fallbackEmail={currentUser?.email}
+            onClose={() => setShowEditProfileModal(false)}
+            onSave={handleUpdateProfile}
+          />
+        )}
+
+        {showAddAccountModal && (
+          <AddAccountModal
+            onClose={() => setShowAddAccountModal(false)}
+            onSave={handleAddAccount}
+          />
+        )}
+      </Suspense>
 
       {/* ─── Edit Account Modal (with Swipe Down to close & X button) ─── */}
       {currentEditingAccountObj && (

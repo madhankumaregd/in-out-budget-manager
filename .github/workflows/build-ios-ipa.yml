@@ -1,0 +1,117 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile_app/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios-unsigned:
+    name: Build Unsigned IPA (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter SDK (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: mobile_app
+        run: flutter pub get
+
+      - name: Run Flutter analyzer and tests
+        working-directory: mobile_app
+        run: |
+          flutter analyze --no-pub
+          flutter test --no-pub
+
+      - name: Inject optional iOS Firebase config
+        env:
+          PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          set -euo pipefail
+          PLIST_PATH="mobile_app/ios/Runner/GoogleService-Info.plist"
+          INFO_PLIST="mobile_app/ios/Runner/Info.plist"
+
+          if [ -n "$PLIST_B64" ]; then
+            python3 -c 'import os, base64; open("mobile_app/ios/Runner/GoogleService-Info.plist", "wb").write(base64.b64decode(os.environ["PLIST_B64"]))'
+            echo "Decoded GoogleService-Info.plist from repository secret."
+
+            CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :CLIENT_ID" "$PLIST_PATH" 2>/dev/null || true)
+            REVERSED_CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$PLIST_PATH" 2>/dev/null || true)
+
+            if [ -n "$CLIENT_ID" ]; then
+              /usr/libexec/PlistBuddy -c "Delete :GIDClientID" "$INFO_PLIST" 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :GIDClientID string $CLIENT_ID" "$INFO_PLIST"
+            fi
+
+            if [ -n "$REVERSED_CLIENT_ID" ]; then
+              /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$INFO_PLIST" 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$INFO_PLIST"
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$INFO_PLIST"
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor" "$INFO_PLIST"
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$INFO_PLIST"
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED_CLIENT_ID" "$INFO_PLIST"
+            fi
+          else
+            echo "::notice::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret not set; building with DefaultFirebaseOptions.ios."
+          fi
+
+      - name: Install iOS CocoaPods dependencies
+        working-directory: mobile_app/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS release bundle
+        working-directory: mobile_app
+        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/app/outputs/symbols
+
+      - name: Package Payload into In-Out-unsigned.ipa
+        run: |
+          set -euo pipefail
+          PAYLOAD_DIR="mobile_app/build/ios/ipa/Payload"
+          IPA_OUT="${GITHUB_WORKSPACE}/output/ipa/In-Out-unsigned.ipa"
+
+          rm -rf mobile_app/build/ios/ipa output/ipa
+          mkdir -p "$PAYLOAD_DIR" output/ipa
+          cp -R mobile_app/build/ios/iphoneos/Runner.app "$PAYLOAD_DIR/"
+
+          if [ -f mobile_app/ios/Runner/GoogleService-Info.plist ]; then
+            cp mobile_app/ios/Runner/GoogleService-Info.plist "$PAYLOAD_DIR/Runner.app/"
+          fi
+
+          (
+            cd mobile_app/build/ios/ipa
+            COPYFILE_DISABLE=1 zip -r -y "$IPA_OUT" Payload
+          )
+
+          ls -lh "$IPA_OUT"
+          {
+            echo "### Unsigned iOS IPA Built"
+            echo "- Artifact: \`output/ipa/In-Out-unsigned.ipa\` ($(du -h "$IPA_OUT" | cut -f1))"
+            echo "- Sideload on iPhone via **Sideloadly** or **AltStore** (free Apple ID expires every 7 days)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: In-Out-iOS-Unsigned-IPA
+          path: output/ipa/In-Out-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90

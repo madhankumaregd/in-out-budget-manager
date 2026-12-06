@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/date_formatter.dart';
+import 'anchored_dropdown_field.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class TransferSheet extends StatefulWidget {
@@ -122,6 +123,7 @@ class _TransferSheetState extends State<TransferSheet> {
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');
         _isLoading = false;
@@ -183,7 +185,7 @@ class _TransferSheetState extends State<TransferSheet> {
           ),
 
         // ── Transfer From ──
-        DropdownButtonFormField<String>(
+        AnchoredDropdownField<String>(
           value: _fromAccountId,
           dropdownColor: dropdownBg,
           style: TextStyle(color: textPrimary, fontSize: 14),
@@ -193,7 +195,7 @@ class _TransferSheetState extends State<TransferSheet> {
             fillColor: inputBg,
           ),
           items: widget.accounts.map((acc) {
-            return DropdownMenuItem(
+            return AnchoredDropdownOption(
               value: acc.id,
               child: Text(
                 '${acc.name} (${widget.currencySymbol}${acc.balance.toStringAsFixed(2)})',
@@ -201,14 +203,23 @@ class _TransferSheetState extends State<TransferSheet> {
               ),
             );
           }).toList(),
-          onChanged: (val) => setState(() => _fromAccountId = val),
+          onChanged: (val) => setState(() {
+            _fromAccountId = val;
+            if (_toAccountId == val) {
+              _toAccountId = widget.accounts
+                  .where((a) => a.id != val)
+                  .map((a) => a.id)
+                  .firstOrNull;
+            }
+          }),
         ),
 
         const SizedBox(height: 14),
 
         // ── Transfer To ──
-        DropdownButtonFormField<String>(
-          value: _toAccountId,
+        AnchoredDropdownField<String>(
+          key: ValueKey('transfer_to_${_fromAccountId}_$_toAccountId'),
+          value: _toAccountId != _fromAccountId ? _toAccountId : null,
           dropdownColor: dropdownBg,
           style: TextStyle(color: textPrimary, fontSize: 14),
           decoration: InputDecoration(
@@ -217,7 +228,7 @@ class _TransferSheetState extends State<TransferSheet> {
             fillColor: inputBg,
           ),
           items: widget.accounts.map((acc) {
-            return DropdownMenuItem(
+            return AnchoredDropdownOption(
               value: acc.id,
               enabled: acc.id != _fromAccountId,
               child: Text(
@@ -339,7 +350,7 @@ class _TransferSheetState extends State<TransferSheet> {
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
-                color: AppColors.transferBlue.withOpacity(0.3),
+                color: AppColors.transferBlue.withValues(alpha: 0.3),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),

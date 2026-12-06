@@ -6,6 +6,7 @@ import '../../core/utils/currency_formatter.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/budget_provider.dart';
+import '../../widgets/anchored_dropdown_field.dart';
 import '../../widgets/transaction_tile.dart';
 import '../../widgets/transaction_detail_sheet.dart';
 import '../../widgets/edit_transaction_sheet.dart';
@@ -22,11 +23,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final _searchController = TextEditingController();
   bool _showFilters = false;
 
+  static final DateFormat _dayKeyFormat = DateFormat('yyyy-MM-dd');
+  static final DateFormat _headerDateFormat = DateFormat('MMM dd, yyyy');
   static const int _baseYear = 2020;
   static const int _totalMonths = 240; // 2020 - 2040
 
   late PageController _pageController;
-  int _lastSyncedPage = -1;
+  int? _lastSyncedPage;
 
   int _monthToIndex(DateTime d) => (d.year - _baseYear) * 12 + (d.month - 1);
   DateTime _indexToMonth(int idx) => DateTime(_baseYear + (idx ~/ 12), (idx % 12) + 1, 1);
@@ -231,7 +234,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final inputBg = isDark ? const Color(0xFF1E293B) : Colors.grey.shade100;
 
     final desiredPage = _monthToIndex(budget.selectedMonth).clamp(0, _totalMonths - 1);
-    if (_pageController.hasClients && _lastSyncedPage != desiredPage) {
+    if (budget.isCustomRangeActive) {
+      _lastSyncedPage = null;
+    } else if (_pageController.hasClients && _lastSyncedPage != desiredPage) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_pageController.hasClients && _pageController.page?.round() != desiredPage) {
           _pageController.jumpToPage(desiredPage);
@@ -428,29 +433,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         border: Border.all(color: cardBorder),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          dropdownColor: cardBg,
-                          iconEnabledColor: textPrimaryColor,
-                          style: TextStyle(fontSize: 13, color: textPrimaryColor),
-                          value: budget.filterAccountId.isEmpty ? 'all' : budget.filterAccountId,
-                          items: [
-                            DropdownMenuItem(
-                              value: 'all',
-                              child: Text('All Accounts', style: TextStyle(fontSize: 13, color: textPrimaryColor)),
+                      child: AnchoredDropdownField<String>(
+                        isCompact: true,
+                        compactPadding: const EdgeInsets.symmetric(vertical: 11),
+                        dropdownColor: cardBg,
+                        iconColor: textPrimaryColor,
+                        style: TextStyle(fontSize: 13, color: textPrimaryColor),
+                        value: (budget.filterAccountId.isNotEmpty &&
+                                budget.accounts.any((a) => a.id == budget.filterAccountId))
+                            ? budget.filterAccountId
+                            : 'all',
+                        items: [
+                          AnchoredDropdownOption(
+                            value: 'all',
+                            child: Text('All Accounts', style: TextStyle(fontSize: 13, color: textPrimaryColor)),
+                          ),
+                          ...budget.accounts.map(
+                            (a) => AnchoredDropdownOption(
+                              value: a.id,
+                              child: Text(a.name, style: TextStyle(fontSize: 13, color: textPrimaryColor)),
                             ),
-                            ...budget.accounts.map(
-                              (a) => DropdownMenuItem(
-                                value: a.id,
-                                child: Text(a.name, style: TextStyle(fontSize: 13, color: textPrimaryColor)),
-                              ),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            budget.setAccountFilter(val == 'all' ? '' : val ?? '');
-                          },
-                        ),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          budget.setAccountFilter(val == 'all' ? '' : val ?? '');
+                        },
                       ),
                     ),
                   ],
@@ -743,7 +750,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: AppColors.primaryIndigo.withOpacity(0.08),
+      color: AppColors.primaryIndigo.withValues(alpha: 0.08),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -829,7 +836,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       color: AppColors.primaryIndigo,
                       onRefresh: () async {
                         final user = context.read<AuthProvider>().currentUser;
-                        if (user != null) budget.updateUser(user.uid);
+                        if (user != null) {
+                          await budget.refreshData(currencySymbol: currency);
+                        }
                       },
                       child: LayoutBuilder(
                         builder: (ctx, constraints) {
@@ -876,31 +885,37 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         },
                       ),
                     )
-                  : RefreshIndicator(
-                      color: AppColors.primaryIndigo,
-                      onRefresh: () async {
-                        final user = context.read<AuthProvider>().currentUser;
-                        if (user != null) budget.updateUser(user.uid);
+                  : Builder(
+                      builder: (_) {
+                        final dateGroups = _groupTransactionsByDate(txList);
+                        return RefreshIndicator(
+                          color: AppColors.primaryIndigo,
+                          onRefresh: () async {
+                            final user = context.read<AuthProvider>().currentUser;
+                            if (user != null) {
+                              await budget.refreshData(currencySymbol: currency);
+                            }
+                          },
+                          child: ListView.builder(
+                            key: PageStorageKey('transactions_list_page_${month.year}_${month.month}'),
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            itemCount: dateGroups.length,
+                            itemBuilder: (ctx, groupIndex) {
+                              final group = dateGroups[groupIndex];
+                              return _buildDateGroupSection(
+                                context: context,
+                                budget: budget,
+                                date: group.date,
+                                transactions: group.items,
+                                currency: currency,
+                                textSecondaryColor: textSecondaryColor,
+                                isFirst: groupIndex == 0,
+                              );
+                            },
+                          ),
+                        );
                       },
-                      child: ListView.builder(
-                        key: PageStorageKey('transactions_list_page_${month.year}_${month.month}'),
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        itemCount: _groupTransactionsByDate(txList).length,
-                        itemBuilder: (ctx, groupIndex) {
-                          final dateGroups = _groupTransactionsByDate(txList);
-                          final group = dateGroups[groupIndex];
-                          return _buildDateGroupSection(
-                            context: context,
-                            budget: budget,
-                            date: group.date,
-                            transactions: group.items,
-                            currency: currency,
-                            textSecondaryColor: textSecondaryColor,
-                            isFirst: groupIndex == 0,
-                          );
-                        },
-                      ),
                     ),
             ),
           ],
@@ -914,7 +929,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   ) {
     final Map<String, ({DateTime date, List<TransactionModel> items})> map = {};
     for (final tx in txList) {
-      final key = DateFormat('yyyy-MM-dd').format(tx.date);
+      final key = _dayKeyFormat.format(tx.date);
       if (!map.containsKey(key)) {
         map[key] = (
           date: DateTime(tx.date.year, tx.date.month, tx.date.day),
@@ -935,7 +950,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     required Color textSecondaryColor,
     required bool isFirst,
   }) {
-    final formattedDate = DateFormat('MMM dd, yyyy').format(date);
+    final formattedDate = _headerDateFormat.format(date);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -988,7 +1003,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         color: AppColors.primaryIndigo,
         onRefresh: () async {
           final user = context.read<AuthProvider>().currentUser;
-          if (user != null) budget.updateUser(user.uid);
+          if (user != null) {
+            await budget.refreshData(currencySymbol: currency);
+          }
         },
         child: LayoutBuilder(
           builder: (ctx, constraints) {
@@ -1020,7 +1037,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       color: AppColors.primaryIndigo,
       onRefresh: () async {
         final user = context.read<AuthProvider>().currentUser;
-        if (user != null) budget.updateUser(user.uid);
+        if (user != null) {
+          await budget.refreshData(currencySymbol: currency);
+        }
       },
       child: ListView.builder(
         key: const PageStorageKey('transactions_custom_range_list'),

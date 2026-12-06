@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/anchored_dropdown_field.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -123,7 +126,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (profile == null || profile.displayName.isEmpty) {
         setState(() => _step = 3);
       } else {
-        Navigator.pushReplacementNamed(context, '/dashboard');
+        Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,23 +182,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Theme(
+        data: AppTheme.lightTheme,
+        child: Scaffold(
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: AppColors.backgroundGradient,
+            ),
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 480),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.96),
+                  color: Colors.white.withValues(alpha: 0.96),
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.18),
+                      color: Colors.black.withValues(alpha: 0.18),
                       blurRadius: 30,
                       offset: const Offset(0, 14),
                     ),
@@ -254,6 +265,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
         ),
+        ),
+        ),
       ),
     );
   }
@@ -279,7 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            color: AppColors.primaryIndigo.withOpacity(0.1),
+            color: AppColors.primaryIndigo.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: const Icon(
@@ -351,7 +364,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            color: AppColors.transferBlue.withOpacity(0.1),
+            color: AppColors.transferBlue.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: const Icon(
@@ -397,22 +410,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 borderRadius: BorderRadius.circular(12),
                 color: Colors.white,
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _countryCode,
-                  items: _countryCodes.map((item) {
-                    return DropdownMenuItem(
-                      value: item['code'],
-                      child: Text(
-                        item['code']!,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _countryCode = val);
-                  },
-                ),
+              child: AnchoredDropdownField<String>(
+                isCompact: true,
+                isExpanded: false,
+                value: _countryCode,
+                items: _countryCodes.map((item) {
+                  return AnchoredDropdownOption(
+                    value: item['code']!,
+                    child: Text(
+                      item['code']!,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _countryCode = val);
+                },
               ),
             ),
             const SizedBox(width: 10),
@@ -476,7 +489,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            color: AppColors.primaryPurple.withOpacity(0.1),
+            color: AppColors.primaryPurple.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: const Icon(
@@ -544,23 +557,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             borderRadius: BorderRadius.circular(12),
             color: Colors.white,
           ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: _currency,
-              items: AppConstants.currencyOptions.map((c) {
-                return DropdownMenuItem(
-                  value: c['code'],
-                  child: Text(
-                    '${c['label']} (${c['symbol']})',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) setState(() => _currency = val);
-              },
-            ),
+          child: AnchoredDropdownField<String>(
+            isCompact: true,
+            value: _currency,
+            items: AppConstants.currencyOptions.map((c) {
+              return AnchoredDropdownOption(
+                value: c['code']!,
+                child: Text(
+                  '${c['label']} (${c['symbol']})',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _currency = val);
+            },
           ),
         ),
         const SizedBox(height: 28),

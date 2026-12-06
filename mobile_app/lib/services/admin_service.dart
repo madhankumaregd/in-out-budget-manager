@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user_profile_model.dart';
 import '../models/trash_item_model.dart';
 import '../models/api_key_model.dart';
@@ -157,16 +158,34 @@ class AdminService {
     return newStatus;
   }
 
-  Future<void> deleteUserData(String userId) async {
-    final subcollections = ['accounts', 'transactions', 'trash'];
-    for (var sub in subcollections) {
-      final snap = await _firestore.collection('users').doc(userId).collection(sub).get();
+  Future<void> _commitChunked(List<void Function(WriteBatch)> ops) async {
+    const chunkSize = 400;
+    for (var i = 0; i < ops.length; i += chunkSize) {
+      final end = min(i + chunkSize, ops.length);
       final batch = _firestore.batch();
-      for (var d in snap.docs) {
-        batch.delete(d.reference);
+      for (var j = i; j < end; j++) {
+        ops[j](batch);
       }
       await batch.commit();
     }
+  }
+
+  Future<void> deleteUserData(String userId) async {
+    final userDoc = await _firestore.collection('users').doc(userId).get();
+    final email = (userDoc.data()?['email'] as String? ?? '').toLowerCase().trim();
+    if (email == AppConstants.defaultPrimaryAdmin.toLowerCase() ||
+        email == 'egdmadhankumar@gmail.com') {
+      throw Exception('Primary administrator ($email) cannot be deleted.');
+    }
+
+    final ops = <void Function(WriteBatch)>[];
+    for (final sub in ['accounts', 'transactions', 'trash', 'notifications']) {
+      final snap = await _firestore.collection('users').doc(userId).collection(sub).get();
+      for (final d in snap.docs) {
+        ops.add((b) => b.delete(d.reference));
+      }
+    }
+    await _commitChunked(ops);
     await _firestore.collection('users').doc(userId).delete();
   }
 
@@ -255,31 +274,46 @@ class AdminService {
         now.difference(_lastCountsFetch!).inMinutes < 5;
 
     if (forceRefresh || !hasValidCache) {
-      final usersSnap = await _firestore.collection('users').get();
-      _cachedUserCount = usersSnap.size;
+      final usersCountSnap = await _firestore.collection('users').count().get();
+      _cachedUserCount = usersCountSnap.count ?? 0;
 
-      // Parallel subcollection retrieval across users: 10x faster!
-      final futures = usersSnap.docs.map((u) async {
-        try {
-          final results = await Future.wait([
-            u.reference.collection('accounts').get(),
-            u.reference.collection('transactions').get(),
-            u.reference.collection('trash').get(),
-          ]);
-          return <int>[results[0].size, results[1].size, results[2].size];
-        } catch (_) {
-          return const <int>[0, 0, 0];
-        }
-      });
-
-      final allCounts = await Future.wait(futures);
-      _cachedAccountCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[0]);
-      _cachedTxCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[1]);
-      _cachedTrashCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[2]);
+      // Prefer server-side AggregateQuery .count() over full document downloads
+      try {
+        final counts = await Future.wait([
+          _firestore.collectionGroup('accounts').count().get(),
+          _firestore.collectionGroup('transactions').count().get(),
+          _firestore.collectionGroup('trash').count().get(),
+        ]);
+        _cachedAccountCount = counts[0].count ?? 0;
+        _cachedTxCount = counts[1].count ?? 0;
+        _cachedTrashCount = counts[2].count ?? 0;
+      } catch (_) {
+        final usersSnap = await _firestore.collection('users').get();
+        final futures = usersSnap.docs.map((u) async {
+          try {
+            final results = await Future.wait([
+              u.reference.collection('accounts').count().get(),
+              u.reference.collection('transactions').count().get(),
+              u.reference.collection('trash').count().get(),
+            ]);
+            return <int>[
+              results[0].count ?? 0,
+              results[1].count ?? 0,
+              results[2].count ?? 0,
+            ];
+          } catch (_) {
+            return const <int>[0, 0, 0];
+          }
+        });
+        final allCounts = await Future.wait(futures);
+        _cachedAccountCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[0]);
+        _cachedTxCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[1]);
+        _cachedTrashCount = allCounts.fold<int>(0, (int sum, List<int> c) => sum + c[2]);
+      }
 
       try {
-        final apiKeysSnap = await _firestore.collection('apiKeys').get();
-        _cachedApiKeyCount = apiKeysSnap.size;
+        final apiKeysCountSnap = await _firestore.collection('apiKeys').count().get();
+        _cachedApiKeyCount = apiKeysCountSnap.count ?? 0;
       } catch (_) {
         _cachedApiKeyCount = 0;
       }
@@ -328,30 +362,72 @@ class AdminService {
     return timeline;
   }
 
-  // ─── ADMIN PASSWORD VERIFICATION ───
-  Future<bool> verifyAdminPassword(String password) async {
-    final clean = password.trim();
-    if (clean.isEmpty) return false;
+  // ─── ADMIN AUTH & PASSWORD VERIFICATION (NO HARDCODED BACKDOORS) ───
+  Future<bool> verifyCurrentSessionIsAuthorizedAdmin() async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null || !user.emailVerified) return false;
+    await user.getIdToken(true);
+    return await isAuthorizedAdmin(user.email!.toLowerCase().trim());
+  }
 
-    // 1. Default master password check
-    if (clean == 'admin123') return true;
+  Future<bool> verifyAdminCredentials({
+    required String email,
+    required String password,
+  }) async {
+    final cleanEmail = email.toLowerCase().trim();
+    final cleanPassword = password;
+    if (cleanEmail.isEmpty || cleanPassword.isEmpty) return false;
 
-    // 2. Custom admin password configured in Firestore
-    try {
-      final doc = await _firestore.collection(adminCollection).doc(adminDocId).get();
-      if (doc.exists) {
-        final data = doc.data() ?? {};
-        if (data['adminPassword'] != null && data['adminPassword'].toString().isNotEmpty) {
-          if (clean == data['adminPassword'].toString()) {
-            return true;
-          }
-        }
-      }
-    } catch (_) {}
+    final isAuth = await isAuthorizedAdmin(cleanEmail);
+    if (!isAuth) return false;
 
-    // 3. Current logged-in Firebase Auth account re-authentication
     final currentUser = _auth.currentUser;
-    if (currentUser != null && currentUser.email != null) {
+    try {
+      if (currentUser != null &&
+          currentUser.email?.toLowerCase().trim() == cleanEmail &&
+          currentUser.providerData.any((p) => p.providerId == 'password')) {
+        final cred = EmailAuthProvider.credential(
+          email: cleanEmail,
+          password: cleanPassword,
+        );
+        await currentUser.reauthenticateWithCredential(cred);
+        await currentUser.getIdToken(true);
+        return true;
+      }
+
+      final signInRes = await _auth.signInWithEmailAndPassword(
+        email: cleanEmail,
+        password: cleanPassword,
+      );
+      final signedInUser = signInRes.user;
+      if (signedInUser != null && signedInUser.emailVerified) {
+        await signedInUser.getIdToken(true);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      // Optional configured custom secondary password (never default 'admin123')
+      try {
+        final doc = await _firestore.collection(adminCollection).doc(adminDocId).get();
+        final configured = doc.data()?['adminPassword']?.toString() ?? '';
+        if (configured.isNotEmpty &&
+            configured != 'admin123' &&
+            cleanPassword.trim() == configured) {
+          return await verifyCurrentSessionIsAuthorizedAdmin();
+        }
+      } catch (_) {}
+      return false;
+    }
+  }
+
+  Future<bool> verifyAdminPassword(String password) async {
+    final clean = password;
+    if (clean.trim().isEmpty) return false;
+
+    final currentUser = _auth.currentUser;
+    if (currentUser != null &&
+        currentUser.email != null &&
+        currentUser.providerData.any((p) => p.providerId == 'password')) {
       try {
         final cred = EmailAuthProvider.credential(
           email: currentUser.email!,
@@ -362,7 +438,41 @@ class AdminService {
       } catch (_) {}
     }
 
+    try {
+      final doc = await _firestore.collection(adminCollection).doc(adminDocId).get();
+      final configured = doc.data()?['adminPassword']?.toString() ?? '';
+      if (configured.isNotEmpty &&
+          configured != 'admin123' &&
+          clean.trim() == configured) {
+        return true;
+      }
+    } catch (_) {}
+
     return false;
+  }
+
+  Future<bool> verifyAdminWithGoogle() async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null || currentUser.email == null) return false;
+    try {
+      final googleSignIn = GoogleSignIn(scopes: ['email']);
+      final googleUser =
+          await googleSignIn.signInSilently() ?? await googleSignIn.signIn();
+      if (googleUser == null) return false;
+      if (googleUser.email.toLowerCase().trim() !=
+          currentUser.email!.toLowerCase().trim()) {
+        return false;
+      }
+      final gAuth = await googleUser.authentication;
+      final cred = GoogleAuthProvider.credential(
+        accessToken: gAuth.accessToken,
+        idToken: gAuth.idToken,
+      );
+      await currentUser.reauthenticateWithCredential(cred);
+      return await isAuthorizedAdmin(googleUser.email);
+    } catch (_) {
+      return false;
+    }
   }
 
   // ─── TRASH MANAGEMENT (REAL-TIME STREAM & QUERIES) ───
@@ -381,7 +491,14 @@ class AdminService {
         if (seenKeys.contains(dedupeKey)) continue;
         seenKeys.add(dedupeKey);
 
-        list.add(TrashItemModel.fromFirestore(doc, userId: effectiveUserId));
+        final resolvedName = (d['userName'] as String?)?.trim() ?? '';
+        list.add(
+          TrashItemModel.fromFirestore(
+            doc,
+            userId: effectiveUserId,
+            userName: resolvedName,
+          ),
+        );
       }
       list.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
       return list;
@@ -396,7 +513,11 @@ class AdminService {
       for (final uDoc in usersSnap.docs) {
         final uid = uDoc.id;
         final uData = uDoc.data();
-        final userName = (uData['name'] as String?) ?? (uData['email'] as String?) ?? 'User';
+        final userName = (uData['displayName'] as String?)?.trim().isNotEmpty == true
+            ? uData['displayName'] as String
+            : ((uData['name'] as String?)?.trim().isNotEmpty == true
+                ? uData['name'] as String
+                : (uData['email'] as String? ?? 'User'));
         final trashSnap = await _firestore.collection('users').doc(uid).collection('trash').get();
         for (final tDoc in trashSnap.docs) {
           final tData = tDoc.data();
@@ -441,6 +562,7 @@ class AdminService {
       cleanData.remove('expiresAt');
       cleanData.remove('userName');
       cleanData.remove('userId');
+      cleanData.remove('skipBalanceAdjust');
     }
 
     final itemType = item.itemType;
@@ -463,11 +585,14 @@ class AdminService {
           .collection('transactions')
           .doc(effectiveOriginalId);
 
-      // Validate transaction required schema
+      // Validate transaction required schema without silently inventing amounts
       final rawAmount = (cleanData['amount'] as num?)?.toDouble() ??
           (item.data['amount'] as num?)?.toDouble() ??
-          1.0;
-      final amount = rawAmount <= 0 ? 1.0 : rawAmount;
+          0.0;
+      if (rawAmount <= 0) {
+        throw Exception('Cannot restore transaction with invalid amount ($rawAmount)');
+      }
+      final amount = rawAmount;
       String type = (cleanData['type'] as String?) ??
           (item.data['type'] as String?) ??
           'expense';
@@ -489,35 +614,37 @@ class AdminService {
 
       await txRef.set(cleanData, SetOptions(merge: true));
 
-      // Restore account balance if applicable (non-blocking, won't fail restore if account missing)
-      final fromAccId = cleanData['fromAccountId'] as String?;
-      final toAccId = cleanData['toAccountId'] as String?;
+      final skipBalanceAdjust = item.data['skipBalanceAdjust'] == true;
+      if (!skipBalanceAdjust) {
+        final fromAccId = cleanData['fromAccountId'] as String?;
+        final toAccId = cleanData['toAccountId'] as String?;
 
-      if (fromAccId != null && fromAccId.isNotEmpty) {
-        try {
-          final fromAccRef = _firestore.collection('users').doc(userId).collection('accounts').doc(fromAccId);
-          final fromSnap = await fromAccRef.get();
-          if (fromSnap.exists) {
-            final curBal = (fromSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
-            final diff = type == 'income' ? amount : -amount;
-            await fromAccRef.set({'balance': curBal + diff}, SetOptions(merge: true));
-          }
-        } catch (_) {}
-      }
+        if (fromAccId != null && fromAccId.isNotEmpty) {
+          try {
+            final fromAccRef = _firestore.collection('users').doc(userId).collection('accounts').doc(fromAccId);
+            final fromSnap = await fromAccRef.get();
+            if (fromSnap.exists) {
+              final curBal = (fromSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+              final diff = type == 'income' ? amount : -amount;
+              await fromAccRef.set({'balance': curBal + diff}, SetOptions(merge: true));
+            }
+          } catch (_) {}
+        }
 
-      if (type == 'transfer' && toAccId != null && toAccId.isNotEmpty) {
-        try {
-          final toAccRef = _firestore.collection('users').doc(userId).collection('accounts').doc(toAccId);
-          final toSnap = await toAccRef.get();
-          if (toSnap.exists) {
-            final curBal = (toSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
-            await toAccRef.set({'balance': curBal + amount}, SetOptions(merge: true));
-          }
-        } catch (_) {}
+        if (type == 'transfer' && toAccId != null && toAccId.isNotEmpty) {
+          try {
+            final toAccRef = _firestore.collection('users').doc(userId).collection('accounts').doc(toAccId);
+            final toSnap = await toAccRef.get();
+            if (toSnap.exists) {
+              final curBal = (toSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+              await toAccRef.set({'balance': curBal + amount}, SetOptions(merge: true));
+            }
+          } catch (_) {}
+        }
       }
     }
 
-    // Delete from user trash
+    // Delete from user trash & global mirror
     try {
       await _firestore.collection('users').doc(userId).collection('trash').doc(item.id).delete();
     } catch (_) {}
@@ -526,8 +653,6 @@ class AdminService {
         await _firestore.collection('users').doc(userId).collection('trash').doc(effectiveOriginalId).delete();
       } catch (_) {}
     }
-
-    // Delete from global trash mirror resiliently outside batch
     try {
       await _firestore.collection('trash').doc('${userId}_$effectiveOriginalId').delete();
     } catch (_) {}
@@ -536,14 +661,29 @@ class AdminService {
     } catch (_) {}
   }
 
-  Future<void> permanentDeleteTrash(String userId, String trashId) async {
-    final userTrashRef = _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('trash')
-        .doc(trashId);
-    await userTrashRef.delete();
-
+  Future<void> permanentDeleteTrash(
+    String userId,
+    String trashId, {
+    String? originalId,
+  }) async {
+    try {
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('trash')
+          .doc(trashId)
+          .delete();
+    } catch (_) {}
+    if (originalId != null && originalId.isNotEmpty && originalId != trashId) {
+      try {
+        await _firestore
+            .collection('users')
+            .doc(userId)
+            .collection('trash')
+            .doc(originalId)
+            .delete();
+      } catch (_) {}
+    }
     try {
       await _firestore.collection('trash').doc('${userId}_$trashId').delete();
     } catch (_) {}
@@ -553,91 +693,88 @@ class AdminService {
   }
 
   Future<void> emptyAllTrash() async {
+    final ops = <void Function(WriteBatch)>[];
     final usersSnap = await _firestore.collection('users').get();
     for (final uDoc in usersSnap.docs) {
       final trashSnap = await _firestore.collection('users').doc(uDoc.id).collection('trash').get();
-      if (trashSnap.docs.isNotEmpty) {
-        final batch = _firestore.batch();
-        for (final tDoc in trashSnap.docs) {
-          batch.delete(tDoc.reference);
-        }
-        await batch.commit();
+      for (final tDoc in trashSnap.docs) {
+        ops.add((b) => b.delete(tDoc.reference));
       }
     }
 
     try {
       final globalSnap = await _firestore.collection('trash').get();
-      if (globalSnap.docs.isNotEmpty) {
-        final batch = _firestore.batch();
-        for (final doc in globalSnap.docs) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit();
+      for (final doc in globalSnap.docs) {
+        ops.add((b) => b.delete(doc.reference));
       }
     } catch (_) {}
+
+    await _commitChunked(ops);
   }
 
   // ─── DANGER ZONE: MOVE ALL DATA TO TRASH ───
-  // Per requirement: "even the danzer zone in admin setting will also just move all data to trash"
   Future<void> moveAllDataToTrash() async {
     final usersSnap = await _firestore.collection('users').get();
     final now = Timestamp.now();
     final expires = Timestamp.fromDate(DateTime.now().add(const Duration(days: 30)));
+    final ops = <void Function(WriteBatch)>[];
 
     for (final uDoc in usersSnap.docs) {
       final uid = uDoc.id;
       final uData = uDoc.data();
-      final userName = (uData['name'] as String?) ?? (uData['email'] as String?) ?? 'User';
+      final userName = (uData['displayName'] as String?)?.trim().isNotEmpty == true
+          ? uData['displayName'] as String
+          : ((uData['name'] as String?)?.trim().isNotEmpty == true
+              ? uData['name'] as String
+              : (uData['email'] as String? ?? 'User'));
 
       final accountsSnap = await _firestore.collection('users').doc(uid).collection('accounts').get();
       final txSnap = await _firestore.collection('users').doc(uid).collection('transactions').get();
 
-      if (accountsSnap.docs.isNotEmpty || txSnap.docs.isNotEmpty) {
-        final batch = _firestore.batch();
+      for (final aDoc in accountsSnap.docs) {
+        final aData = aDoc.data();
+        final trashPayload = {
+          'originalId': aDoc.id,
+          'itemType': 'account',
+          'data': aData,
+          'userId': uid,
+          'userName': userName,
+          'title': aData['name'] ?? 'Account',
+          'amount': (aData['balance'] as num?)?.toDouble() ?? 0.0,
+          'deletedAt': now,
+          'expiresAt': expires,
+        };
+        final userTrashRef = _firestore.collection('users').doc(uid).collection('trash').doc(aDoc.id);
+        ops.add((b) => b.set(userTrashRef, trashPayload));
+        ops.add((b) => b.delete(aDoc.reference));
+      }
 
-        for (final aDoc in accountsSnap.docs) {
-          final aData = aDoc.data();
-          final trashPayload = {
-            'originalId': aDoc.id,
-            'itemType': 'account',
-            'data': aData,
-            'userId': uid,
-            'userName': userName,
-            'title': aData['name'] ?? 'Account',
-            'amount': (aData['balance'] as num?)?.toDouble() ?? 0.0,
-            'deletedAt': now,
-            'expiresAt': expires,
-          };
-          final userTrashRef = _firestore.collection('users').doc(uid).collection('trash').doc(aDoc.id);
-          batch.set(userTrashRef, trashPayload);
-          batch.delete(aDoc.reference);
-        }
-
-        for (final tDoc in txSnap.docs) {
-          final tData = tDoc.data();
-          final trashPayload = {
-            'originalId': tDoc.id,
-            'itemType': 'transaction',
-            'data': tData,
-            'userId': uid,
-            'userName': userName,
-            'title': (tData['description'] as String?)?.isNotEmpty == true
-                ? tData['description']
-                : (tData['category'] ?? 'Transaction'),
-            'amount': (tData['amount'] as num?)?.toDouble() ?? 0.0,
-            'type': tData['type'] ?? 'expense',
-            'category': tData['category'] ?? 'General',
-            'deletedAt': now,
-            'expiresAt': expires,
-          };
-          final userTrashRef = _firestore.collection('users').doc(uid).collection('trash').doc(tDoc.id);
-          batch.set(userTrashRef, trashPayload);
-          batch.delete(tDoc.reference);
-        }
-
-        await batch.commit();
+      for (final tDoc in txSnap.docs) {
+        final tData = tDoc.data();
+        final trashPayload = {
+          'originalId': tDoc.id,
+          'itemType': 'transaction',
+          'data': tData,
+          'userId': uid,
+          'userName': userName,
+          'title': (tData['description'] as String?)?.isNotEmpty == true
+              ? tData['description']
+              : (tData['category'] ?? 'Transaction'),
+          'amount': (tData['amount'] as num?)?.toDouble() ?? 0.0,
+          'type': tData['type'] ?? 'expense',
+          'category': tData['category'] ?? 'General',
+          // Account snapshot preserves balance at bulk-trash time; avoid double-applying delta on restore
+          'skipBalanceAdjust': accountsSnap.docs.isNotEmpty,
+          'deletedAt': now,
+          'expiresAt': expires,
+        };
+        final userTrashRef = _firestore.collection('users').doc(uid).collection('trash').doc(tDoc.id);
+        ops.add((b) => b.set(userTrashRef, trashPayload));
+        ops.add((b) => b.delete(tDoc.reference));
       }
     }
+
+    await _commitChunked(ops);
   }
 
   // ─── API KEYS (REAL-TIME STREAM & QUERIES) ───
@@ -658,14 +795,23 @@ class AdminService {
     return snapshot.docs.map((d) => ApiKeyModel.fromFirestore(d)).toList();
   }
 
+  String _generateSecureApiKey() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    final segments = List.generate(
+      4,
+      (_) => List.generate(8, (_) => chars[rng.nextInt(chars.length)]).join(),
+    );
+    return 'iom_${segments.join('_')}';
+  }
+
   Future<String> createApiKey({
     required String name,
     required String description,
     required List<String> permissions,
     required int rateLimit,
   }) async {
-    final randomKey =
-        'iom_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(999999)}';
+    final randomKey = _generateSecureApiKey();
     await _firestore.collection('apiKeys').add({
       'key': randomKey,
       'name': name.trim(),

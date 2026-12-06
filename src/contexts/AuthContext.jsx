@@ -23,6 +23,7 @@ import toast from "react-hot-toast";
 
 const AuthContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const getCurrencySymbol = (currency) => {
   const symbols = { INR: "₹", USD: "$", EUR: "€", GBP: "£" };
   return symbols[currency] || currency || "₹";
@@ -208,6 +209,17 @@ export const AuthProvider = ({ children }) => {
     return unsubscribe;
   }, []);
 
+  const refreshUserProfile = async () => {
+    if (!currentUser) return null;
+    const userDoc = await getDoc(doc(db, "users", currentUser.uid));
+    if (userDoc.exists()) {
+      const data = userDoc.data();
+      setUserProfile(data);
+      return data;
+    }
+    return null;
+  };
+
   const currencySymbol = getCurrencySymbol(userProfile?.currency);
 
   const cleanEmail = (currentUser?.email || userProfile?.email || "").toLowerCase().trim();
@@ -220,6 +232,7 @@ export const AuthProvider = ({ children }) => {
     currentUser,
     userProfile,
     setUserProfile,
+    refreshUserProfile,
     currencySymbol,
     isAdmin,
     authorizedAdmins,

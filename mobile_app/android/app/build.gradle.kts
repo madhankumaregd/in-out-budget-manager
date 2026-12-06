@@ -27,6 +27,29 @@ android {
         multiDexEnabled = true
     }
 
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
+    packaging {
+        jniLibs {
+            // Compress native .so libraries for compact sideloaded APK distribution
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/*.kotlin_module",
+                "META-INF/**/LICENSE.txt",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/*.version",
+                "META-INF/version-control-info.textproto",
+                "kotlin/**",
+                "DebugProbesKt.bin"
+            )
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

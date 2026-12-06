@@ -1,22 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAdmin } from "../../contexts/AdminContext";
 import { motion } from "framer-motion";
 import { Shield, Lock, Eye, EyeOff, AlertTriangle, Mail, ArrowRight, UserCheck } from "lucide-react";
 
 const AdminLogin = () => {
   const { login, loginWithGoogle, enterAsCurrentUser, firebaseUser } = useAdmin();
-  const [email, setEmail] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const email = emailInput || firebaseUser?.email || "";
+  const setEmail = setEmailInput;
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  useEffect(() => {
-    if (firebaseUser?.email && !email) {
-      setEmail(firebaseUser.email);
-    }
-  }, [firebaseUser]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,10 +40,10 @@ const AdminLogin = () => {
     }
   };
 
-  const handleInstantEnter = () => {
+  const handleInstantEnter = async () => {
     setError("");
     try {
-      enterAsCurrentUser();
+      await enterAsCurrentUser();
     } catch (err) {
       setError(err.message || "Failed to authenticate session");
     }

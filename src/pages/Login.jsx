@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  KeyRound,
 } from "lucide-react";
 import toast from "react-hot-toast";
 

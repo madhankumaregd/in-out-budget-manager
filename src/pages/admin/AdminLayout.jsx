@@ -11,7 +11,6 @@ import {
   LogOut,
   Shield,
   Menu,
-  X,
   ChevronRight,
 } from "lucide-react";
 

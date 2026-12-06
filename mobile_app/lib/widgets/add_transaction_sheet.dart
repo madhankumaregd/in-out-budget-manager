@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/account_model.dart';
+import '../models/user_profile_model.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
 import '../core/utils/date_formatter.dart';
 import '../providers/auth_provider.dart';
+import 'anchored_dropdown_field.dart';
+import 'category_manager_dialog.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class AddTransactionSheet extends StatefulWidget {
@@ -66,6 +69,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
+  final List<String> _pendingCustomCats = [];
   bool _isLoading = false;
   String? _error;
 
@@ -129,89 +133,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     }
   }
 
-  void _showAddCustomCategoryDialog(BuildContext context) {
-    final catController = TextEditingController();
-    showDialog(
-      context: context,
-      useRootNavigator: false,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            'New ${_type == 'income' ? 'Income' : 'Expense'} Category',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : AppColors.textPrimary,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'This category will be saved to your account in the database and available for all future activities.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: catController,
-                autofocus: true,
-                style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary, fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'e.g. Freelance, Rent, Gym...',
-                  hintStyle: TextStyle(color: isDark ? Colors.grey.shade500 : Colors.grey.shade400, fontSize: 13),
-                  filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel', style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final text = catController.text.trim();
-                if (text.isNotEmpty) {
-                  Navigator.pop(ctx);
-                  await context.read<AuthProvider>().addCustomCategory(text, _type);
-                  setState(() => _category = text);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryIndigo,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('Add Category'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final customCats = _type == 'income'
-        ? (auth.userProfile?.customIncomeCategories ?? [])
-        : (auth.userProfile?.customExpenseCategories ?? []);
-    final baseCats = _type == 'income'
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
-    final categories = [...baseCats, ...customCats];
+    final baseCats = UserProfileModel.getCategoriesForType(_type, auth.userProfile);
+    final categories = {
+      ...baseCats,
+      ..._pendingCustomCats,
+    }.toList();
     if (!categories.contains(_category)) {
       _category = categories.first;
     }
@@ -310,8 +239,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   onTap: () {
                     setState(() {
                       _type = 'income';
-                      final updated = [...AppConstants.incomeCategories, ...(auth.userProfile?.customIncomeCategories ?? [])];
-                      _category = updated.first;
+                      _category = UserProfileModel.getCategoriesForType(
+                        'income',
+                        auth.userProfile,
+                      ).first;
                     });
                   },
                   child: Container(
@@ -348,8 +279,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   onTap: () {
                     setState(() {
                       _type = 'expense';
-                      final updated = [...AppConstants.expenseCategories, ...(auth.userProfile?.customExpenseCategories ?? [])];
-                      _category = updated.first;
+                      _category = UserProfileModel.getCategoriesForType(
+                        'expense',
+                        auth.userProfile,
+                      ).first;
                     });
                   },
                   child: Container(
@@ -407,68 +340,42 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
         const SizedBox(height: 14),
 
-        // ── Category Dropdown with Add Custom Category (+) ──
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                value: _category,
-                dropdownColor: dropdownBg,
-                style: TextStyle(color: textPrimary, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'Category',
-                  filled: true,
-                  fillColor: inputBg,
-                ),
-                items: [
-                  ...categories.map((cat) {
-                    return DropdownMenuItem(
-                      value: cat,
-                      child: Text(cat, style: TextStyle(color: textPrimary)),
-                    );
-                  }),
-                  const DropdownMenuItem(
-                    value: '__add_new__',
-                    child: Row(
-                      children: [
-                        Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.primaryIndigo),
-                        SizedBox(width: 8),
-                        Text('+ Add New Category...', style: TextStyle(color: AppColors.primaryIndigo, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val == '__add_new__') {
-                    _showAddCustomCategoryDialog(context);
-                  } else if (val != null) {
-                    setState(() => _category = val);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              height: 52,
-              width: 52,
-              decoration: BoxDecoration(
-                color: inputBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: inputBorder),
-              ),
-              child: IconButton(
-                onPressed: () => _showAddCustomCategoryDialog(context),
-                icon: const Icon(Icons.add_rounded, color: AppColors.primaryIndigo, size: 24),
-                tooltip: 'Add Custom Category',
-              ),
-            ),
-          ],
+        // ── Category Dropdown with Add / Edit Category (+) ──
+        CategorySelectorField(
+          type: _type,
+          selectedCategory: _category,
+          categories: categories,
+          dropdownBg: dropdownBg,
+          inputBg: inputBg,
+          inputBorder: inputBorder,
+          textPrimary: textPrimary,
+          onCategorySelected: (val) => setState(() => _category = val),
+          onCategoryAdded: (added) {
+            setState(() {
+              if (!_pendingCustomCats.contains(added)) {
+                _pendingCustomCats.add(added);
+              }
+              _category = added;
+            });
+          },
+          onCategoryRenamed: (oldName, newName) {
+            setState(() {
+              final idx = _pendingCustomCats.indexOf(oldName);
+              if (idx != -1) {
+                _pendingCustomCats[idx] = newName;
+              }
+              if (_category == oldName) {
+                _category = newName;
+              }
+            });
+          },
         ),
 
         const SizedBox(height: 14),
 
         // ── Account Selector ──
-        DropdownButtonFormField<String>(
+        AnchoredDropdownField<String>(
+          key: ValueKey('add_tx_acc_$_selectedAccountId'),
           value: _selectedAccountId,
           dropdownColor: dropdownBg,
           style: TextStyle(color: textPrimary, fontSize: 14),
@@ -478,7 +385,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             fillColor: inputBg,
           ),
           items: widget.accounts.map((acc) {
-            return DropdownMenuItem(
+            return AnchoredDropdownOption(
               value: acc.id,
               child: Text(
                 '${acc.name} (${widget.currencySymbol}${acc.balance.toStringAsFixed(2)})',

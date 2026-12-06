@@ -434,7 +434,7 @@ class _CategorySpendingSheetState extends State<CategorySpendingSheet> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: sortedCategories.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (ctx, idx) {
                     final cat = sortedCategories[idx];
                     final color = CategorySpendingSheet.chartPalette[

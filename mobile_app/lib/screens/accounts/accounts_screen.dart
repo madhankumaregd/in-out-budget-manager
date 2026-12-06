@@ -178,7 +178,7 @@ class AccountsScreen extends StatelessWidget {
         onRefresh: () async {
           final user = auth.currentUser;
           if (user != null) {
-            budget.updateUser(user.uid);
+            await budget.refreshData(currencySymbol: auth.currencySymbol);
             await auth.reloadUser();
           }
         },
@@ -235,7 +235,7 @@ class AccountsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primaryIndigo.withOpacity(0.3),
+                          color: AppColors.primaryIndigo.withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -300,7 +300,7 @@ class AccountsScreen extends StatelessWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: accounts.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (ctx, index) {
                   final acc = accounts[index];
                   final icon = _getAccountIcon(acc.type);
@@ -317,7 +317,7 @@ class AccountsScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
+                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                               blurRadius: 10,
                               offset: const Offset(0, 3),
                             ),
@@ -332,8 +332,8 @@ class AccountsScreen extends StatelessWidget {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    AppColors.primaryIndigo.withOpacity(0.12),
-                                    AppColors.primaryPurple.withOpacity(0.08),
+                                    AppColors.primaryIndigo.withValues(alpha: 0.12),
+                                    AppColors.primaryPurple.withValues(alpha: 0.08),
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(14),
@@ -406,7 +406,7 @@ class AccountsScreen extends StatelessWidget {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: AppColors.expenseRed.withOpacity(0.3)),
+                  side: BorderSide(color: AppColors.expenseRed.withValues(alpha: 0.3)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -438,7 +438,7 @@ class AccountsScreen extends StatelessWidget {
         border: Border.all(color: cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(cardBg == Colors.white ? 0.04 : 0.2),
+            color: Colors.black.withValues(alpha: cardBg == Colors.white ? 0.04 : 0.2),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -559,7 +559,7 @@ class AccountsScreen extends StatelessWidget {
         border: Border.all(color: cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(cardBg == Colors.white ? 0.04 : 0.2),
+            color: Colors.black.withValues(alpha: cardBg == Colors.white ? 0.04 : 0.2),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -573,7 +573,7 @@ class AccountsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryIndigo.withOpacity(0.12),
+                  color: AppColors.primaryIndigo.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.palette_outlined, size: 20, color: AppColors.primaryIndigo),
@@ -696,7 +696,7 @@ class AccountsScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: isSelected
-              ? activeColor.withOpacity(0.12)
+              ? activeColor.withValues(alpha: 0.12)
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(

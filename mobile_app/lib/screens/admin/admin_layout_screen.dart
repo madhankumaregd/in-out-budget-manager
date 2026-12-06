@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/admin_provider.dart';
@@ -39,7 +40,8 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
 
   void _handleLogout() {
     context.read<AdminProvider>().signOutAdmin();
-    Navigator.pushReplacementNamed(context, '/dashboard');
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil('/auth', (_) => false);
   }
 
   @override
@@ -47,6 +49,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
     final admin = context.watch<AdminProvider>();
     final themeProv = context.watch<ThemeProvider>();
     final isDark = themeProv.isDark(context);
+    final overlayDark = themeProv.effectiveSystemOverlayDark(context);
     final adminBg = AppColors.getAdminBg(isDark);
     final adminSurface = AppColors.getAdminSurface(isDark);
     final adminBorder = AppColors.getAdminBorder(isDark);
@@ -57,87 +60,97 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
       key: _explosionKey,
       child: Scaffold(
         backgroundColor: adminBg,
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(64),
-          child: Container(
-            color: adminSurface,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
+        appBar: AppBar(
+          toolbarHeight: 66,
+          elevation: 0,
+          backgroundColor: adminSurface,
+          surfaceTintColor: Colors.transparent,
+          automaticallyImplyLeading: false,
+          systemOverlayStyle: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness:
+                overlayDark ? Brightness.light : Brightness.dark,
+            statusBarBrightness:
+                overlayDark ? Brightness.dark : Brightness.light,
+          ),
+          titleSpacing: 14,
+          title: Row(
+            children: [
+              // Admin Shield Logo
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Admin Shield Logo
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Admin Panel',
-                          style: TextStyle(
-                            color: adminText,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          admin.adminEmail ?? 'IN & OUT Manager',
-                          style: TextStyle(color: adminTextMuted, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-
-                    // Theme Toggle with Explosion Shockwave Animation
-                    Container(
-                      key: _topThemeBtnKey,
-                      child: IconButton(
-                        icon: Icon(
-                          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                          color: isDark ? const Color(0xFFF59E0B) : const Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                        tooltip: 'Toggle Theme',
-                        onPressed: () {
-                          if (_explosionKey.currentState?.isLocked == true) return;
-                          final renderBox = _topThemeBtnKey.currentContext?.findRenderObject() as RenderBox?;
-                          final origin = renderBox != null
-                              ? renderBox.localToGlobal(renderBox.size.center(Offset.zero))
-                              : Offset(MediaQuery.of(context).size.width - 60, kToolbarHeight);
-                          _explosionKey.currentState?.explode(
-                            origin: origin,
-                            toDarkMode: !isDark,
-                            onTrigger: () => themeProv.toggleTheme(context),
-                          );
-                        },
+                    Text(
+                      'Admin Panel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminText,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-
-                    // Refresh Current Admin View Button
-                    IconButton(
-                      icon: admin.isLoading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.adminPrimary),
-                            )
-                          : Icon(
-                              Icons.refresh_rounded,
-                              color: isDark ? Colors.grey.shade300 : const Color(0xFF6366F1),
-                              size: 20,
-                            ),
-                      tooltip: 'Refresh Current Page',
+                    Text(
+                      admin.adminEmail ?? 'IN & OUT Manager',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: adminTextMuted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              // Theme Toggle with Explosion Shockwave Animation
+              Container(
+                key: _topThemeBtnKey,
+                child: IconButton(
+                  icon: Icon(
+                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    color: isDark ? const Color(0xFFF59E0B) : const Color(0xFF6366F1),
+                    size: 20,
+                  ),
+                  tooltip: 'Toggle Theme',
+                  onPressed: () {
+                    if (_explosionKey.currentState?.isLocked == true) return;
+                    final renderBox = _topThemeBtnKey.currentContext?.findRenderObject() as RenderBox?;
+                    final origin = renderBox != null
+                        ? renderBox.localToGlobal(renderBox.size.center(Offset.zero))
+                        : Offset(MediaQuery.of(context).size.width - 60, kToolbarHeight);
+                    _explosionKey.currentState?.explode(
+                      origin: origin,
+                      toDarkMode: !isDark,
+                      onTrigger: () => themeProv.toggleTheme(context),
+                    );
+                  },
+                ),
+              ),
+              // Refresh Current Admin View Button
+              IconButton(
+                icon: admin.isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.adminPrimary),
+                      )
+                    : Icon(
+                        Icons.refresh_rounded,
+                        color: isDark ? Colors.grey.shade300 : const Color(0xFF6366F1),
+                        size: 20,
+                      ),
+                tooltip: 'Refresh Current Page',
                       onPressed: admin.isLoading
                           ? null
                           : () async {
@@ -188,10 +201,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
                   ),
                 ],
               ),
-            ),
-          ),
         ),
-      ),
       body: IndexedStack(
         index: _currentTab,
         children: _pages,

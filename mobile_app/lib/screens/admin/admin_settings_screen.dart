@@ -398,7 +398,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: adminsList.length,
-                  separatorBuilder: (_, __) => Divider(color: cardBorder, height: 16),
+                  separatorBuilder: (_, _) => Divider(color: cardBorder, height: 16),
                   itemBuilder: (ctx, index) {
                     final email = adminsList[index];
                     final isRoot = email.toLowerCase() == primaryAdmin.toLowerCase();

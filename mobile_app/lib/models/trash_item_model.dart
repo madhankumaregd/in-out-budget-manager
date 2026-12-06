@@ -34,7 +34,7 @@ class TrashItemModel {
   factory TrashItemModel.fromFirestore(
     DocumentSnapshot doc, {
     String userId = '',
-    String userName = 'Unknown',
+    String userName = '',
   }) {
     final d = doc.data() as Map<String, dynamic>? ?? {};
     final originalId = (d['originalId'] as String?)?.isNotEmpty == true

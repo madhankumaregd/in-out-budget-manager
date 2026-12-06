@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/notification_model.dart';
 import '../models/account_model.dart';
@@ -134,6 +134,36 @@ class NotificationService {
       }
 
       if (matched == null) {
+        const preferredAbbrZones = <String, String>{
+          'IST': 'Asia/Kolkata',
+          'UTC': 'UTC',
+          'GMT': 'Europe/London',
+          'BST': 'Europe/London',
+          'EST': 'America/New_York',
+          'EDT': 'America/New_York',
+          'CST': 'America/Chicago',
+          'CDT': 'America/Chicago',
+          'MST': 'America/Denver',
+          'MDT': 'America/Denver',
+          'PST': 'America/Los_Angeles',
+          'PDT': 'America/Los_Angeles',
+          'JST': 'Asia/Tokyo',
+          'SGT': 'Asia/Singapore',
+          'AEST': 'Australia/Sydney',
+          'AEDT': 'Australia/Sydney',
+        };
+        final preferredId = preferredAbbrZones[tzName];
+        if (preferredId != null &&
+            tz.timeZoneDatabase.locations.containsKey(preferredId)) {
+          final loc = tz.timeZoneDatabase.locations[preferredId]!;
+          if (loc.timeZone(now.millisecondsSinceEpoch).offset.inMilliseconds ==
+              targetOffsetMs) {
+            matched = loc;
+          }
+        }
+      }
+
+      if (matched == null) {
         final nowMs = now.millisecondsSinceEpoch;
         for (final loc in tz.timeZoneDatabase.locations.values) {
           final zone = loc.timeZone(nowMs);
@@ -218,6 +248,8 @@ class NotificationService {
 
       const iosDetails = DarwinNotificationDetails(
         presentAlert: true,
+        presentBanner: true,
+        presentList: true,
         presentBadge: true,
         presentSound: true,
       );
@@ -491,6 +523,8 @@ class NotificationService {
 
       const iosDetails = DarwinNotificationDetails(
         presentAlert: true,
+        presentBanner: true,
+        presentList: true,
         presentBadge: true,
         presentSound: true,
       );

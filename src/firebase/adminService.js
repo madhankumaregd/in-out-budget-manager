@@ -12,7 +12,6 @@ import {
   where,
   Timestamp,
   writeBatch,
-  limit,
   getCountFromServer,
 } from "firebase/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
@@ -112,7 +111,9 @@ export const addAdminUser = async (newEmailOrUid) => {
     if (directDoc.exists()) {
       await setDoc(directDoc.ref, { role: "admin" }, { merge: true });
     }
-  } catch (_) {}
+  } catch {
+    // Ignore non-fatal role sync failure
+  }
 
   return updatedList;
 };
@@ -147,7 +148,9 @@ export const removeAdminUser = async (emailOrUidToRemove) => {
     snap.forEach(async (uDoc) => {
       await setDoc(uDoc.ref, { role: "user" }, { merge: true });
     });
-  } catch (_) {}
+  } catch {
+    // Ignore non-fatal role sync failure
+  }
 
   return updatedList;
 };
@@ -990,7 +993,9 @@ export const moveToTrash = async (userId, itemType, itemId, itemData) => {
         new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       ),
     });
-  } catch (_) {}
+  } catch {
+    // Ignore secondary trash mirror write error
+  }
 };
 
 export const getTrashItems = async (userId) => {
@@ -1121,7 +1126,9 @@ export const restoreFromTrash = async (userId, trashItemId) => {
   try {
     const globalRef = doc(db, "trash", `${userId}_${trashItemId}`);
     await deleteDoc(globalRef);
-  } catch (_) {}
+  } catch {
+    // Ignore missing global trash doc
+  }
 };
 
 export const permanentDeleteTrashItem = async (userId, trashItemId) => {
@@ -1130,15 +1137,29 @@ export const permanentDeleteTrashItem = async (userId, trashItemId) => {
   try {
     const globalRef = doc(db, "trash", `${userId}_${trashItemId}`);
     await deleteDoc(globalRef);
-  } catch (_) {}
+  } catch {
+    // Ignore missing global trash doc
+  }
+};
+
+const commitChunkedDeletes = async (refs) => {
+  const BATCH_MAX = 450;
+  for (let i = 0; i < refs.length; i += BATCH_MAX) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + BATCH_MAX).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
 };
 
 export const emptyTrash = async (userId) => {
   const trashRef = collection(db, "users", userId, "trash");
   const snap = await getDocs(trashRef);
-  const batch = writeBatch(db);
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
+  const refs = [];
+  snap.docs.forEach((d) => {
+    refs.push(d.ref);
+    refs.push(doc(db, "trash", `${userId}_${d.id}`));
+  });
+  await commitChunkedDeletes(refs);
 };
 
 export const emptyAllTrash = async () => {
@@ -1151,29 +1172,36 @@ export const emptyAllTrash = async () => {
 
 // ─── DANGER ZONE: DELETE USER DATA ────────────────────────────
 export const deleteAllUserData = async (userId) => {
-  const subcollections = ["accounts", "transactions", "trash"];
+  const userRef = doc(db, "users", userId);
+  const userSnap = await getDoc(userRef);
+  const userEmail = (userSnap.data()?.email || "").toLowerCase().trim();
+  if (userEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase()) {
+    throw new Error(`Cannot delete primary root administrator (${DEFAULT_PRIMARY_ADMIN}).`);
+  }
 
-  // Delete all subcollections concurrently
+  const subcollections = ["accounts", "transactions", "trash", "notifications"];
+
+  // Delete all subcollections in 450-op chunks
   await Promise.all(
     subcollections.map(async (sub) => {
       const ref = collection(db, "users", userId, sub);
       const snap = await getDocs(ref);
       if (snap.size === 0) return;
-      const batch = writeBatch(db);
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
+      await commitChunkedDeletes(snap.docs.map((d) => d.ref));
     })
   );
 
-  await deleteDoc(doc(db, "users", userId));
+  await deleteDoc(userRef);
 };
 
 export const deleteAllUsers = async () => {
   const usersRef = collection(db, "users");
   const snap = await getDocs(usersRef);
+  const docs = snap.docs.filter(
+    (d) => (d.data()?.email || "").toLowerCase().trim() !== DEFAULT_PRIMARY_ADMIN.toLowerCase()
+  );
   // Process deletions concurrently (max 5 at a time for safety)
   const batchSize = 5;
-  const docs = [...snap.docs];
   for (let i = 0; i < docs.length; i += batchSize) {
     const chunk = docs.slice(i, i + batchSize);
     await Promise.all(chunk.map((userDoc) => deleteAllUserData(userDoc.id)));

@@ -13,6 +13,9 @@ import {
   writeBatch,
   getDoc,
   setDoc,
+  where,
+  arrayUnion,
+  arrayRemove,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import {
@@ -42,6 +45,190 @@ export const getUserProfile = async (userId) => {
     console.error("Error getting user profile:", error);
     return null;
   }
+};
+
+export const DEFAULT_CATEGORIES = {
+  income: ["Salary", "Freelance", "Investment", "Gift", "Other"],
+  expense: [
+    "Food",
+    "Transport",
+    "Entertainment",
+    "Shopping",
+    "Bills",
+    "Healthcare",
+    "Education",
+    "Other",
+  ],
+};
+
+const sanitizeCategoryName = (raw) => {
+  const clean = sanitizeString(raw || "").trim();
+  if (!clean) throw new Error("Category name cannot be empty");
+  const lower = clean.toLowerCase();
+  if (lower === "transfer" || lower === "initial balance") {
+    throw new Error(`"${clean}" is a reserved category name`);
+  }
+  return clean;
+};
+
+export const getEffectiveCategories = (type, userProfile) => {
+  const defaults = DEFAULT_CATEGORIES[type] || [];
+  const customKey =
+    type === "income" ? "customIncomeCategories" : "customExpenseCategories";
+  const hiddenKey =
+    type === "income" ? "hiddenIncomeCategories" : "hiddenExpenseCategories";
+  const hidden = new Set(
+    Array.isArray(userProfile?.[hiddenKey]) ? userProfile[hiddenKey] : []
+  );
+  const custom = Array.isArray(userProfile?.[customKey])
+    ? userProfile[customKey]
+    : [];
+
+  const merged = [];
+  const seen = new Set();
+  for (const cat of defaults) {
+    if (!hidden.has(cat) && !seen.has(cat)) {
+      seen.add(cat);
+      merged.push(cat);
+    }
+  }
+  for (const cat of custom) {
+    const clean = typeof cat === "string" ? cat.trim() : "";
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      merged.push(clean);
+    }
+  }
+  return merged.length > 0 ? merged : [type === "income" ? "Salary" : "Food"];
+};
+
+export const addCustomCategory = async (userId, category, type) => {
+  if (!userId) throw new Error("User ID is required");
+  const clean = sanitizeCategoryName(category);
+  const isIncome = type === "income";
+  const customField = isIncome
+    ? "customIncomeCategories"
+    : "customExpenseCategories";
+  const hiddenField = isIncome
+    ? "hiddenIncomeCategories"
+    : "hiddenExpenseCategories";
+  const defaults = DEFAULT_CATEGORIES[type] || [];
+
+  const payload = {
+    [hiddenField]: arrayRemove(clean),
+    updatedAt: Timestamp.now(),
+  };
+  if (!defaults.includes(clean)) {
+    payload[customField] = arrayUnion(clean);
+  }
+  await setDoc(doc(db, "users", userId), payload, { merge: true });
+  return clean;
+};
+
+export const renameCategory = async (
+  userId,
+  type,
+  oldCategory,
+  newCategory
+) => {
+  if (!userId) throw new Error("User ID is required");
+  const cleanOld = (oldCategory || "").trim();
+  const cleanNew = sanitizeCategoryName(newCategory);
+  if (!cleanOld || cleanOld === cleanNew) return 0;
+
+  const isIncome = type === "income";
+  const customField = isIncome
+    ? "customIncomeCategories"
+    : "customExpenseCategories";
+  const hiddenField = isIncome
+    ? "hiddenIncomeCategories"
+    : "hiddenExpenseCategories";
+  const defaults = DEFAULT_CATEGORIES[type] || [];
+
+  const userRef = doc(db, "users", userId);
+  const userSnap = await getDoc(userRef);
+  const userData = userSnap.exists() ? userSnap.data() : {};
+
+  let custom = Array.isArray(userData[customField])
+    ? [...userData[customField]]
+    : [];
+  let hidden = Array.isArray(userData[hiddenField])
+    ? [...userData[hiddenField]]
+    : [];
+
+  if (defaults.includes(cleanOld) && !hidden.includes(cleanOld)) {
+    hidden.push(cleanOld);
+  }
+  hidden = hidden.filter((c) => c !== cleanNew);
+
+  if (defaults.includes(cleanNew)) {
+    custom = custom.filter((c) => c !== cleanOld);
+  } else {
+    const oldIdx = custom.indexOf(cleanOld);
+    if (oldIdx !== -1) {
+      if (custom.includes(cleanNew)) {
+        custom.splice(oldIdx, 1);
+      } else {
+        custom[oldIdx] = cleanNew;
+      }
+    } else if (!custom.includes(cleanNew)) {
+      custom.push(cleanNew);
+    }
+  }
+
+  custom = [...new Set(custom)];
+  hidden = [...new Set(hidden)];
+
+  await setDoc(
+    userRef,
+    {
+      [customField]: custom,
+      [hiddenField]: hidden,
+      updatedAt: Timestamp.now(),
+    },
+    { merge: true }
+  );
+
+  // Sync matching transactions
+  const txSnap = await getDocs(
+    query(collection(db, "users", userId, "transactions"), where("category", "==", cleanOld))
+  );
+  const matchingTxs = txSnap.docs.filter((d) => d.data().type === type);
+
+  const trashSnap = await getDocs(
+    query(collection(db, "users", userId, "trash"), where("category", "==", cleanOld))
+  );
+  const matchingTrash = trashSnap.docs.filter((d) => {
+    const data = d.data();
+    return data.itemType === "transaction" && data.type === type;
+  });
+
+  const updates = [];
+  const nowTs = Timestamp.now();
+  matchingTxs.forEach((d) => {
+    updates.push({
+      ref: d.ref,
+      data: { category: cleanNew, updatedAt: nowTs },
+    });
+  });
+  matchingTrash.forEach((d) => {
+    const data = d.data();
+    const patch = { category: cleanNew };
+    if (data.title === cleanOld) patch.title = cleanNew;
+    if (data.data && typeof data.data === "object") {
+      patch.data = { ...data.data, category: cleanNew };
+    }
+    updates.push({ ref: d.ref, data: patch });
+  });
+
+  const MAX_BATCH = 400;
+  for (let i = 0; i < updates.length; i += MAX_BATCH) {
+    const batch = writeBatch(db);
+    updates.slice(i, i + MAX_BATCH).forEach((u) => batch.update(u.ref, u.data));
+    await batch.commit();
+  }
+
+  return matchingTxs.length;
 };
 
 export const updateUserProfile = async (userId, profileData) => {
@@ -145,7 +332,9 @@ export const deleteAccount = async (userId, accountId) => {
     try {
       await setDoc(doc(db, "users", userId, "trash", accountId), trashPayload);
       await setDoc(doc(db, "trash", `${userId}_${accountId}`), trashPayload);
-    } catch (_) {}
+    } catch {
+      // Ignore secondary trash mirror failure
+    }
   }
   await deleteDoc(accountRef);
 };
@@ -361,8 +550,8 @@ export const createSplitTransfer = async (userId, splitData) => {
   batch.update(toAccountRef, { balance: toBalance });
   await batch.commit();
 
-  // Record one rate limit event for the whole split
-  recordTransaction(userId);
+  // Record rate limit count matching number of generated transfers
+  recordTransaction(userId, splitData.splits.length);
 
   return docIds;
 };
@@ -561,7 +750,7 @@ export const updateTransaction = async (userId, transactionId, updates) => {
   if (newType === "income") {
     delta[newFromAccountId] += newAmount;
   } else if (newType === "expense") {
-    delta[newFromAccountId] += newAmount;
+    delta[newFromAccountId] -= newAmount;
   } else if (newType === "transfer") {
     delta[newFromAccountId] -= newAmount;
     delta[newToAccountId] += newAmount;
@@ -667,7 +856,9 @@ export const deleteTransaction = async (userId, transactionId) => {
           { merge: true }
         );
       }
-    } catch (_) {}
+    } catch {
+      // Balance revert failed (deleted/missing account)
+    }
   } else {
     const accountRef = doc(
       db,
@@ -689,7 +880,9 @@ export const deleteTransaction = async (userId, transactionId) => {
           { merge: true }
         );
       }
-    } catch (_) {}
+    } catch {
+      // Ignore missing account on balance revert
+    }
   }
 
   // Soft-delete to user trash & global mirror
@@ -709,7 +902,9 @@ export const deleteTransaction = async (userId, transactionId) => {
   try {
     await setDoc(doc(db, "users", userId, "trash", transactionId), trashPayload);
     await setDoc(doc(db, "trash", `${userId}_${transactionId}`), trashPayload);
-  } catch (_) {}
+  } catch {
+    // Ignore secondary trash write error
+  }
 
   await deleteDoc(transactionRef);
 };

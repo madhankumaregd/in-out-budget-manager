@@ -28,6 +28,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       end: DateTime.now(),
     );
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
@@ -35,13 +36,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       initialDateRange: initialRange,
       builder: (context, child) {
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.adminPrimary,
-              onPrimary: Colors.white,
-              surface: AppColors.adminSurface,
-              onSurface: Colors.white,
-            ),
+          data: (isDark ? ThemeData.dark() : ThemeData.light()).copyWith(
+            colorScheme: isDark
+                ? const ColorScheme.dark(
+                    primary: AppColors.adminPrimary,
+                    onPrimary: Colors.white,
+                    surface: AppColors.adminSurface,
+                    onSurface: Colors.white,
+                  )
+                : const ColorScheme.light(
+                    primary: AppColors.adminPrimary,
+                    onPrimary: Colors.white,
+                    surface: Colors.white,
+                    onSurface: AppColors.textPrimary,
+                  ),
           ),
           child: child!,
         );
@@ -109,9 +117,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.adminPrimary.withOpacity(0.15),
+                    color: AppColors.adminPrimary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.adminPrimary.withOpacity(0.3)),
+                    border: Border.all(color: AppColors.adminPrimary.withValues(alpha: 0.3)),
                   ),
                   child: const Icon(Icons.analytics_rounded, color: AppColors.adminPrimary, size: 22),
                 ),
@@ -287,7 +295,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: (percent / 100).clamp(0.0, 1.0),
-              backgroundColor: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
+              backgroundColor: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
               valueColor: AlwaysStoppedAnimation<Color>(color),
               minHeight: 6,
             ),
@@ -359,7 +367,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: (percent / 100).clamp(0.0, 1.0),
-              backgroundColor: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.06),
+              backgroundColor: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
               valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF34D399)),
               minHeight: 8,
             ),
@@ -455,7 +463,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   show: true,
                   drawVerticalLine: false,
                   getDrawingHorizontalLine: (v) => FlLine(
-                    color: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.04),
+                    color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.04),
                     strokeWidth: 1,
                   ),
                 ),

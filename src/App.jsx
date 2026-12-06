@@ -9,11 +9,9 @@ import { useAuth } from "./contexts/AuthContext";
 import { AdminProvider, useAdmin } from "./contexts/AdminContext";
 import { Toaster } from "react-hot-toast";
 
-// ─── Eagerly loaded (always needed on first paint) ─────────────
-import Login from "./pages/Login";
-import Navigation from "./components/Navigation";
-
-// ─── Lazy-loaded user pages ────────────────────────────────────
+// ─── Lazy-loaded navigation & user pages (keep entry bundle slim) ──
+const Login = lazy(() => import("./pages/Login"));
+const Navigation = lazy(() => import("./components/Navigation"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Transactions = lazy(() => import("./pages/Transactions"));
 const Accounts = lazy(() => import("./pages/Accounts"));
@@ -181,9 +179,20 @@ function App() {
             path="/*"
             element={
               <>
-                {currentUser && userProfile?.phone && currentUser.emailVerified && <Navigation />}
+                {currentUser && userProfile?.phone && currentUser.emailVerified && (
+                  <Suspense fallback={null}>
+                    <Navigation />
+                  </Suspense>
+                )}
                 <Routes>
-                  <Route path="/login" element={<Login />} />
+                  <Route
+                    path="/login"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <Login />
+                      </Suspense>
+                    }
+                  />
                   <Route
                     path="/onboarding"
                     element={
@@ -222,7 +231,8 @@ function App() {
                       </PrivateRoute>
                     }
                   />
-                  <Route path="/" element={<Navigate to="/dashboard" />} />
+                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
               </>
             }

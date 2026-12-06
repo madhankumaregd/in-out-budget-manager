@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/constants/app_constants.dart';
 
 class UserProfileModel {
   final String id;
@@ -13,6 +14,8 @@ class UserProfileModel {
   final DateTime? createdAt;
   final List<String> customIncomeCategories;
   final List<String> customExpenseCategories;
+  final List<String> hiddenIncomeCategories;
+  final List<String> hiddenExpenseCategories;
 
   String get uid => id;
   bool get isDisabled => disabled || status == 'disabled';
@@ -30,7 +33,74 @@ class UserProfileModel {
     this.createdAt,
     this.customIncomeCategories = const [],
     this.customExpenseCategories = const [],
+    this.hiddenIncomeCategories = const [],
+    this.hiddenExpenseCategories = const [],
   });
+
+  /// Returns the effective ordered list of categories for [type] ('income' | 'expense'),
+  /// excluding any hidden default categories and appending custom categories without duplicates.
+  static List<String> getCategoriesForType(
+    String type,
+    UserProfileModel? profile,
+  ) {
+    final defaults = type == 'income'
+        ? AppConstants.incomeCategories
+        : AppConstants.expenseCategories;
+    final custom = type == 'income'
+        ? (profile?.customIncomeCategories ?? const <String>[])
+        : (profile?.customExpenseCategories ?? const <String>[]);
+    final hidden = (type == 'income'
+            ? (profile?.hiddenIncomeCategories ?? const <String>[])
+            : (profile?.hiddenExpenseCategories ?? const <String>[]))
+        .toSet();
+
+    final merged = <String>{
+      ...defaults.where((c) => !hidden.contains(c)),
+      ...custom.where((c) => c.trim().isNotEmpty),
+    }.toList();
+
+    if (merged.isEmpty) {
+      return [type == 'income' ? 'Salary' : 'Food'];
+    }
+    return merged;
+  }
+
+  /// Pure computation helper for renaming an existing category across custom and hidden lists.
+  static ({List<String> custom, List<String> hidden}) computeRenamedCategoryLists({
+    required List<String> defaultCategories,
+    required List<String> currentCustom,
+    required List<String> currentHidden,
+    required String oldName,
+    required String newName,
+  }) {
+    final custom = List<String>.from(currentCustom);
+    final hidden = List<String>.from(currentHidden);
+
+    if (defaultCategories.contains(oldName) && !hidden.contains(oldName)) {
+      hidden.add(oldName);
+    }
+    hidden.removeWhere((c) => c == newName);
+
+    if (defaultCategories.contains(newName)) {
+      custom.removeWhere((c) => c == oldName);
+    } else {
+      final oldIdx = custom.indexOf(oldName);
+      if (oldIdx != -1) {
+        if (custom.contains(newName)) {
+          custom.removeAt(oldIdx);
+        } else {
+          custom[oldIdx] = newName;
+        }
+      } else if (!custom.contains(newName)) {
+        custom.add(newName);
+      }
+    }
+
+    return (
+      custom: custom.toSet().toList(),
+      hidden: hidden.toSet().toList(),
+    );
+  }
 
   factory UserProfileModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -52,6 +122,14 @@ class UserProfileModel {
             ?.map((e) => e.toString())
             .toList() ??
         [];
+    final hiddenIncomeCats = (data['hiddenIncomeCategories'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    final hiddenExpenseCats = (data['hiddenExpenseCategories'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
 
     return UserProfileModel(
       id: doc.id,
@@ -67,6 +145,8 @@ class UserProfileModel {
       createdAt: createdAt,
       customIncomeCategories: incomeCats,
       customExpenseCategories: expenseCats,
+      hiddenIncomeCategories: hiddenIncomeCats,
+      hiddenExpenseCategories: hiddenExpenseCats,
     );
   }
 
@@ -96,6 +176,10 @@ class UserProfileModel {
     bool? disabled,
     String? role,
     DateTime? createdAt,
+    List<String>? customIncomeCategories,
+    List<String>? customExpenseCategories,
+    List<String>? hiddenIncomeCategories,
+    List<String>? hiddenExpenseCategories,
   }) {
     return UserProfileModel(
       id: id ?? this.id,
@@ -108,6 +192,14 @@ class UserProfileModel {
       disabled: disabled ?? this.disabled,
       role: role ?? this.role,
       createdAt: createdAt ?? this.createdAt,
+      customIncomeCategories:
+          customIncomeCategories ?? this.customIncomeCategories,
+      customExpenseCategories:
+          customExpenseCategories ?? this.customExpenseCategories,
+      hiddenIncomeCategories:
+          hiddenIncomeCategories ?? this.hiddenIncomeCategories,
+      hiddenExpenseCategories:
+          hiddenExpenseCategories ?? this.hiddenExpenseCategories,
     );
   }
 }

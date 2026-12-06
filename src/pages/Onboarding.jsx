@@ -8,7 +8,6 @@ import {
   Mail,
   RefreshCw,
   Phone,
-  ShieldCheck,
   User,
   ArrowRight,
   LogOut,
@@ -26,11 +25,18 @@ const countryCodes = [
 ];
 
 const Onboarding = () => {
-  const { currentUser, userProfile, setupRecaptcha, linkPhone, logout, setUserProfile } = useAuth();
+  const { currentUser, userProfile, logout, setUserProfile } = useAuth();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState(1);
+  const [manualStep, setStep] = useState(null);
+  const step =
+    manualStep ??
+    (!currentUser?.emailVerified
+      ? 1
+      : !userProfile?.phone
+      ? 2
+      : 3);
 
   // Phone state
   const [countryCode, setCountryCode] = useState("+91");
@@ -43,17 +49,11 @@ const Onboarding = () => {
   useEffect(() => {
     if (!currentUser) {
       navigate("/login");
-      return;
-    }
-    // Determine which step to show based on user state
-    if (!currentUser.emailVerified) {
-      setStep(1); // Email verify
-    } else if (!userProfile?.phone) {
-      setStep(2); // Phone verify
-    } else if (!userProfile?.displayName) {
-      setStep(3); // Profile details
-    } else {
-      // All set
+    } else if (
+      currentUser.emailVerified &&
+      userProfile?.phone &&
+      userProfile?.displayName
+    ) {
       navigate("/dashboard");
     }
   }, [currentUser, userProfile, navigate]);

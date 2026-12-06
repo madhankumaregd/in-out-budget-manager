@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/constants/app_constants.dart';
 import '../models/account_model.dart';
 import '../models/transaction_model.dart';
 import '../models/user_profile_model.dart';
@@ -97,11 +98,147 @@ class FirestoreService {
     });
   }
 
+  static String _sanitizeCategoryName(String raw) {
+    final clean = raw.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+    if (clean.isEmpty) {
+      throw Exception('Category name cannot be empty');
+    }
+    final lower = clean.toLowerCase();
+    if (lower == 'transfer' || lower == 'initial balance') {
+      throw Exception('"$clean" is a reserved category name');
+    }
+    return clean;
+  }
+
   Future<void> addCustomCategory(String userId, String category, String type) async {
-    final field = type == 'income' ? 'customIncomeCategories' : 'customExpenseCategories';
-    await _firestore.collection('users').doc(userId).set({
-      field: FieldValue.arrayUnion([category.trim()]),
+    final clean = _sanitizeCategoryName(category);
+    final isIncome = type == 'income';
+    final customField =
+        isIncome ? 'customIncomeCategories' : 'customExpenseCategories';
+    final hiddenField =
+        isIncome ? 'hiddenIncomeCategories' : 'hiddenExpenseCategories';
+    final defaults = isIncome
+        ? AppConstants.incomeCategories
+        : AppConstants.expenseCategories;
+
+    final Map<String, dynamic> payload = {
+      hiddenField: FieldValue.arrayRemove([clean]),
+      'updatedAt': Timestamp.now(),
+    };
+    if (!defaults.contains(clean)) {
+      payload[customField] = FieldValue.arrayUnion([clean]);
+    }
+    await _firestore
+        .collection('users')
+        .doc(userId)
+        .set(payload, SetOptions(merge: true));
+  }
+
+  /// Renames an existing [oldCategory] to [newCategory] for [type] ('income' | 'expense')
+  /// and propagates the updated category name across matching user transactions and trash items.
+  Future<int> renameCategory({
+    required String userId,
+    required String type,
+    required String oldCategory,
+    required String newCategory,
+  }) async {
+    final cleanOld = oldCategory.trim();
+    final cleanNew = _sanitizeCategoryName(newCategory);
+    if (cleanOld.isEmpty || cleanOld == cleanNew) return 0;
+
+    final isIncome = type == 'income';
+    final customField =
+        isIncome ? 'customIncomeCategories' : 'customExpenseCategories';
+    final hiddenField =
+        isIncome ? 'hiddenIncomeCategories' : 'hiddenExpenseCategories';
+    final defaults = isIncome
+        ? AppConstants.incomeCategories
+        : AppConstants.expenseCategories;
+
+    final userRef = _firestore.collection('users').doc(userId);
+    final userSnap = await userRef.get();
+    final userData = userSnap.data() ?? {};
+
+    final currentCustom = (userData[customField] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    final currentHidden = (userData[hiddenField] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+
+    final updatedLists = UserProfileModel.computeRenamedCategoryLists(
+      defaultCategories: defaults,
+      currentCustom: currentCustom,
+      currentHidden: currentHidden,
+      oldName: cleanOld,
+      newName: cleanNew,
+    );
+
+    await userRef.set({
+      customField: updatedLists.custom,
+      hiddenField: updatedLists.hidden,
+      'updatedAt': Timestamp.now(),
     }, SetOptions(merge: true));
+
+    // Propagate rename to active transactions of this type
+    final txSnap = await userRef
+        .collection('transactions')
+        .where('category', isEqualTo: cleanOld)
+        .get();
+    final matchingTxs = txSnap.docs
+        .where((doc) => (doc.data()['type'] as String? ?? '') == type)
+        .toList();
+
+    // Propagate rename to matching soft-deleted transactions in user's trash
+    final trashSnap = await userRef
+        .collection('trash')
+        .where('category', isEqualTo: cleanOld)
+        .get();
+    final matchingTrash = trashSnap.docs.where((doc) {
+      final d = doc.data();
+      return d['itemType'] == 'transaction' && d['type'] == type;
+    }).toList();
+
+    final updates = <({DocumentReference ref, Map<String, dynamic> data})>[];
+    final nowTs = Timestamp.now();
+
+    for (final doc in matchingTxs) {
+      updates.add((
+        ref: doc.reference,
+        data: {'category': cleanNew, 'updatedAt': nowTs},
+      ));
+    }
+    for (final doc in matchingTrash) {
+      final d = doc.data();
+      final trashUpdate = <String, dynamic>{
+        'category': cleanNew,
+      };
+      if (d['title'] == cleanOld) {
+        trashUpdate['title'] = cleanNew;
+      }
+      if (d['data'] is Map<String, dynamic>) {
+        final inner = Map<String, dynamic>.from(d['data'] as Map<String, dynamic>);
+        inner['category'] = cleanNew;
+        trashUpdate['data'] = inner;
+      }
+      updates.add((ref: doc.reference, data: trashUpdate));
+    }
+
+    const int maxBatchSize = 400;
+    for (int i = 0; i < updates.length; i += maxBatchSize) {
+      final end = (i + maxBatchSize < updates.length)
+          ? i + maxBatchSize
+          : updates.length;
+      final batch = _firestore.batch();
+      for (int j = i; j < end; j++) {
+        batch.update(updates[j].ref, updates[j].data);
+      }
+      await batch.commit();
+    }
+
+    return matchingTxs.length;
   }
 
   Future<void> deleteAccount(String userId, String accountId) async {
@@ -167,7 +304,7 @@ class FirestoreService {
 
     // ── Security: Amount Validation ──
     if (amount <= 0) throw Exception("Amount must be greater than 0");
-    if (amount > 10000000) throw Exception("Amount exceeds maximum transaction limit of ₹1,00,00,000");
+    if (amount > 10000000) throw Exception("Amount exceeds maximum transaction limit of 10,000,000");
     final safeAmount = (amount * 100).round() / 100.0;
 
     // ── Security: Input Sanitization ──
@@ -185,67 +322,69 @@ class FirestoreService {
         throw Exception("Source and destination accounts must be different");
       }
 
-      final fromSnap = await accountsRef.doc(fromAccountId).get();
-      final toSnap = await accountsRef.doc(toAccountId).get();
-
-      final fromBalance = (fromSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
-      final toBalance = (toSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
-
-      if (fromBalance < safeAmount) {
-        throw Exception(
-          "Insufficient balance! Available: ₹${fromBalance.toStringAsFixed(2)}, required: ₹${safeAmount.toStringAsFixed(2)}",
-        );
-      }
-
       final txDoc = transactionsRef.doc();
-      final batch = _firestore.batch();
+      await _firestore.runTransaction((tx) async {
+        final fromRef = accountsRef.doc(fromAccountId);
+        final toRef = accountsRef.doc(toAccountId);
+        final fromSnap = await tx.get(fromRef);
+        final toSnap = await tx.get(toRef);
+        if (!fromSnap.exists) throw Exception("Source account not found");
+        if (!toSnap.exists) throw Exception("Destination account not found");
 
-      txDoc.set({
-        'type': 'transfer',
-        'amount': safeAmount,
-        'category': cleanCategory.isNotEmpty ? cleanCategory : 'Transfer',
-        'fromAccountId': fromAccountId,
-        'toAccountId': toAccountId,
-        'date': Timestamp.fromDate(date),
-        'description': cleanDesc,
-        'createdAt': Timestamp.now(),
+        final fromBalance = (fromSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+        final toBalance = (toSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+        if (fromBalance < safeAmount) {
+          throw Exception(
+            "Insufficient balance! Available: ${fromBalance.toStringAsFixed(2)}, required: ${safeAmount.toStringAsFixed(2)}",
+          );
+        }
+
+        tx.set(txDoc, {
+          'type': 'transfer',
+          'amount': safeAmount,
+          'category': cleanCategory.isNotEmpty ? cleanCategory : 'Transfer',
+          'fromAccountId': fromAccountId,
+          'toAccountId': toAccountId,
+          'date': Timestamp.fromDate(date),
+          'description': cleanDesc,
+          'createdAt': Timestamp.now(),
+        });
+        tx.update(fromRef, {'balance': fromBalance - safeAmount});
+        tx.update(toRef, {'balance': toBalance + safeAmount});
       });
 
-      batch.update(accountsRef.doc(fromAccountId), {'balance': fromBalance - safeAmount});
-      batch.update(accountsRef.doc(toAccountId), {'balance': toBalance + safeAmount});
-
-      await batch.commit();
-
-      // Record successful transaction in rate limiter
       await RateLimiterService.recordTransaction(userId);
       return txDoc.id;
     } else {
-      final accountSnap = await accountsRef.doc(fromAccountId).get();
-      final currentBalance = (accountSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+      final txDoc = transactionsRef.doc();
+      await _firestore.runTransaction((tx) async {
+        final accRef = accountsRef.doc(fromAccountId);
+        final accountSnap = await tx.get(accRef);
+        if (!accountSnap.exists) throw Exception("Selected account not found");
 
-      if (type == 'expense' && currentBalance < safeAmount) {
-        throw Exception(
-          "Insufficient balance! Available: ₹${currentBalance.toStringAsFixed(2)}, required: ₹${safeAmount.toStringAsFixed(2)}",
-        );
-      }
+        final currentBalance = (accountSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+        if (type == 'expense' && currentBalance < safeAmount) {
+          throw Exception(
+            "Insufficient balance! Available: ${currentBalance.toStringAsFixed(2)}, required: ${safeAmount.toStringAsFixed(2)}",
+          );
+        }
 
-      final newBalance = type == 'income'
-          ? currentBalance + safeAmount
-          : currentBalance - safeAmount;
+        final newBalance = type == 'income'
+            ? currentBalance + safeAmount
+            : currentBalance - safeAmount;
 
-      final txDoc = await transactionsRef.add({
-        'type': type,
-        'amount': safeAmount,
-        'category': cleanCategory,
-        'fromAccountId': fromAccountId,
-        'date': Timestamp.fromDate(date),
-        'description': cleanDesc,
-        'createdAt': Timestamp.now(),
+        tx.set(txDoc, {
+          'type': type,
+          'amount': safeAmount,
+          'category': cleanCategory,
+          'fromAccountId': fromAccountId,
+          'date': Timestamp.fromDate(date),
+          'description': cleanDesc,
+          'createdAt': Timestamp.now(),
+        });
+        tx.update(accRef, {'balance': newBalance});
       });
 
-      await accountsRef.doc(fromAccountId).update({'balance': newBalance});
-
-      // Record successful transaction in rate limiter
       await RateLimiterService.recordTransaction(userId);
       return txDoc.id;
     }
@@ -264,7 +403,7 @@ class FirestoreService {
   }) async {
     // ── Security: Amount Validation ──
     if (newAmount <= 0) throw Exception("Amount must be greater than 0");
-    if (newAmount > 10000000) throw Exception("Amount exceeds maximum transaction limit of ₹1,00,00,000");
+    if (newAmount > 10000000) throw Exception("Amount exceeds maximum transaction limit of 10,000,000");
     final safeNewAmount = (newAmount * 100).round() / 100.0;
 
     // ── Security: Input Sanitization ──
@@ -275,86 +414,94 @@ class FirestoreService {
         .doc(userId)
         .collection('transactions')
         .doc(transactionId);
-    final txDoc = await txRef.get();
-    if (!txDoc.exists) throw Exception("Transaction not found");
-
-    final oldTx = TransactionModel.fromFirestore(txDoc);
     final accountsRef = _firestore.collection('users').doc(userId).collection('accounts');
 
-    // Collect affected accounts
-    final affectedIds = {
-      oldTx.fromAccountId,
-      if (oldTx.toAccountId != null) oldTx.toAccountId!,
-      newFromAccountId,
-      if (newToAccountId != null) newToAccountId,
-    };
+    await _firestore.runTransaction((tx) async {
+      final txDoc = await tx.get(txRef);
+      if (!txDoc.exists) throw Exception("Transaction not found");
 
-    final accountSnaps = await Future.wait(
-      affectedIds.map((id) => accountsRef.doc(id).get()),
-    );
+      final oldTx = TransactionModel.fromFirestore(txDoc);
+      final affectedIds = {
+        oldTx.fromAccountId,
+        ?oldTx.toAccountId,
+        newFromAccountId,
+        ?newToAccountId,
+      };
 
-    final balances = <String, double>{};
-    for (var snap in accountSnaps) {
-      balances[snap.id] = (snap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
-    }
+      final accountSnaps = await Future.wait(
+        affectedIds.map((id) => tx.get(accountsRef.doc(id))),
+      );
 
-    final deltas = <String, double>{for (var id in affectedIds) id: 0.0};
-
-    // 1. Revert old transaction
-    if (oldTx.type == 'income') {
-      deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) - oldTx.amount;
-    } else if (oldTx.type == 'expense') {
-      deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) + oldTx.amount;
-    } else if (oldTx.type == 'transfer') {
-      deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) + oldTx.amount;
-      if (oldTx.toAccountId != null) {
-        deltas[oldTx.toAccountId!] = (deltas[oldTx.toAccountId!] ?? 0) - oldTx.amount;
+      final existing = <String, bool>{};
+      final balances = <String, double>{};
+      for (final snap in accountSnaps) {
+        existing[snap.id] = snap.exists;
+        balances[snap.id] = (snap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
       }
-    }
 
-    // 2. Apply new transaction
-    if (newType == 'income') {
-      deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) + safeNewAmount;
-    } else if (newType == 'expense') {
-      deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) - safeNewAmount;
-    } else if (newType == 'transfer') {
-      if (newToAccountId == null || newFromAccountId == newToAccountId) {
-        throw Exception("Invalid transfer accounts");
+      if (existing[newFromAccountId] != true) {
+        throw Exception("Selected account not found");
       }
-      deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) - safeNewAmount;
-      deltas[newToAccountId] = (deltas[newToAccountId] ?? 0) + safeNewAmount;
-    }
-
-    // 3. Balance verification
-    for (var id in affectedIds) {
-      final current = balances[id] ?? 0.0;
-      final finalBal = current + (deltas[id] ?? 0.0);
-      if (finalBal < 0 && (id == newFromAccountId || (deltas[id] ?? 0.0) < 0)) {
-        throw Exception("Insufficient balance to modify this transaction");
+      if (newType == 'transfer' && (newToAccountId == null || existing[newToAccountId] != true)) {
+        throw Exception("Destination account not found");
       }
-    }
 
-    // 4. Batch commit
-    final batch = _firestore.batch();
-    for (var id in affectedIds) {
-      if ((deltas[id] ?? 0.0) != 0) {
+      final deltas = <String, double>{for (final id in affectedIds) id: 0.0};
+
+      // 1. Revert old transaction
+      if (oldTx.type == 'income') {
+        deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) - oldTx.amount;
+      } else if (oldTx.type == 'expense') {
+        deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) + oldTx.amount;
+      } else if (oldTx.type == 'transfer') {
+        deltas[oldTx.fromAccountId] = (deltas[oldTx.fromAccountId] ?? 0) + oldTx.amount;
+        if (oldTx.toAccountId != null) {
+          deltas[oldTx.toAccountId!] = (deltas[oldTx.toAccountId!] ?? 0) - oldTx.amount;
+        }
+      }
+
+      // 2. Apply new transaction
+      if (newType == 'income') {
+        deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) + safeNewAmount;
+      } else if (newType == 'expense') {
+        deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) - safeNewAmount;
+      } else if (newType == 'transfer') {
+        if (newToAccountId == null || newFromAccountId == newToAccountId) {
+          throw Exception("Invalid transfer accounts");
+        }
+        deltas[newFromAccountId] = (deltas[newFromAccountId] ?? 0) - safeNewAmount;
+        deltas[newToAccountId] = (deltas[newToAccountId] ?? 0) + safeNewAmount;
+      }
+
+      // 3. Balance verification
+      for (final id in affectedIds) {
+        if (existing[id] != true) continue;
         final current = balances[id] ?? 0.0;
-        batch.update(accountsRef.doc(id), {'balance': current + deltas[id]!});
+        final finalBal = current + (deltas[id] ?? 0.0);
+        if (finalBal < 0 && (id == newFromAccountId || (deltas[id] ?? 0.0) < 0)) {
+          throw Exception("Insufficient balance to modify this transaction");
+        }
       }
-    }
 
-    batch.update(txRef, {
-      'type': newType,
-      'amount': safeNewAmount,
-      'category': newType == 'transfer' ? 'Transfer' : cleanCategory,
-      'fromAccountId': newFromAccountId,
-      'toAccountId': newType == 'transfer' ? newToAccountId : null,
-      'date': Timestamp.fromDate(newDate),
-      'description': cleanDesc,
-      'updatedAt': Timestamp.now(),
+      // 4. Atomic updates
+      for (final id in affectedIds) {
+        if (existing[id] == true && (deltas[id] ?? 0.0) != 0) {
+          final current = balances[id] ?? 0.0;
+          tx.update(accountsRef.doc(id), {'balance': current + deltas[id]!});
+        }
+      }
+
+      tx.update(txRef, {
+        'type': newType,
+        'amount': safeNewAmount,
+        'category': newType == 'transfer' ? 'Transfer' : cleanCategory,
+        'fromAccountId': newFromAccountId,
+        'toAccountId': newType == 'transfer' ? newToAccountId : null,
+        'date': Timestamp.fromDate(newDate),
+        'description': cleanDesc,
+        'updatedAt': Timestamp.now(),
+      });
     });
-
-    await batch.commit();
   }
 
   Future<void> deleteTransaction(String userId, String transactionId) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import 'anchored_dropdown_field.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class EditProfileSheet extends StatefulWidget {
@@ -269,8 +270,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         const SizedBox(height: 14),
 
         // Preferred Currency
-        DropdownButtonFormField<String>(
-          initialValue: _selectedCurrency,
+        AnchoredDropdownField<String>(
+          value: _selectedCurrency,
           dropdownColor: sheetBg,
           style: TextStyle(
             fontSize: 15,
@@ -293,8 +294,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
             ),
           ),
           items: AppConstants.currencyOptions.map((c) {
-            return DropdownMenuItem(
-              value: c['code'],
+            return AnchoredDropdownOption(
+              value: c['code']!,
               child: Text('${c['label']} (${c['symbol']})'),
             );
           }).toList(),

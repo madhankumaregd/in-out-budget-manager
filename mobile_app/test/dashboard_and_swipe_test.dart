@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:mobile_app/core/constants/app_constants.dart';
+import 'package:mobile_app/core/utils/currency_formatter.dart';
 import 'package:mobile_app/models/account_model.dart';
 import 'package:mobile_app/models/notification_model.dart';
 import 'package:mobile_app/models/transaction_model.dart';
+import 'package:mobile_app/models/user_profile_model.dart';
 import 'package:mobile_app/providers/budget_provider.dart';
 import 'package:mobile_app/providers/theme_provider.dart';
 import 'package:mobile_app/screens/auth/login_screen.dart';
 import 'package:mobile_app/services/notification_service.dart';
 import 'package:mobile_app/widgets/account_detail_sheet.dart';
+import 'package:mobile_app/widgets/anchored_dropdown_field.dart';
 import 'package:mobile_app/widgets/circular_theme_explosion.dart';
 import 'package:mobile_app/widgets/dashboard_detail_sheet.dart';
 import 'package:mobile_app/widgets/edit_profile_sheet.dart';
@@ -564,5 +568,174 @@ void main() {
         );
       },
     );
+  });
+
+  group('CurrencyFormatter & AccountConstants Compatibility', () {
+    test('formats positive and negative compact and standard values cleanly', () {
+      expect(CurrencyFormatter.formatCompact(50000), '₹50.0K');
+      expect(CurrencyFormatter.formatCompact(-50000), '-₹50.0K');
+      expect(CurrencyFormatter.formatCompact(-1500000), '-₹15.0L');
+      expect(CurrencyFormatter.format(-1250.5, currency: '\$'), '-\$1,250.50');
+    });
+
+    test('includes cash and investment account types for editor dropdown safety', () {
+      final ids = AppConstants.accountTypes.map((e) => e['id']).toList();
+      expect(ids, containsAll(<String>['bank', 'savings', 'credit_card', 'cash', 'investment', 'other']));
+    });
+  });
+
+  group('AnchoredDropdownField', () {
+    testWidgets('opens option list directly below the selection box with matching width',
+        (WidgetTester tester) async {
+      String selected = 'food';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 120, left: 24, right: 24),
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    return AnchoredDropdownField<String>(
+                      value: selected,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: const [
+                        AnchoredDropdownOption(value: 'food', child: Text('Food')),
+                        AnchoredDropdownOption(value: 'rent', child: Text('Rent')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => selected = val);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final triggerFinder = find.byType(AnchoredDropdownField<String>);
+      final triggerRect = tester.getRect(triggerFinder);
+
+      await tester.tap(triggerFinder);
+      await tester.pumpAndSettle();
+
+      final rentFinder = find.text('Rent').last;
+      expect(rentFinder, findsOneWidget);
+
+      final menuMaterial = find
+          .ancestor(of: rentFinder, matching: find.byType(Material))
+          .first;
+      final menuRect = tester.getRect(menuMaterial);
+
+      // Menu opens right below trigger box, matching trigger box width
+      expect(menuRect.top, greaterThanOrEqualTo(triggerRect.bottom));
+      expect(menuRect.top - triggerRect.bottom, lessThanOrEqualTo(12.0));
+      expect(menuRect.width, closeTo(triggerRect.width, 1.5));
+
+      await tester.tap(rentFinder);
+      await tester.pumpAndSettle();
+      expect(selected, 'rent');
+    });
+  });
+
+  group('SwipeDismissBottomSheet Auto-Expand on Typing', () {
+    testWidgets('starts at 80% height and glides smoothly to top 100% when typing starts',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    SwipeDismissBottomSheet.show(
+                      context: context,
+                      title: 'Edit Form',
+                      child: const Column(
+                        children: [
+                          TextField(key: Key('typing_trigger_field')),
+                        ],
+                      ),
+                    );
+                  },
+                  child: const Text('Open Sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      final initialRect = tester.getRect(find.byType(SwipeDismissBottomSheet));
+      expect(initialRect.height, closeTo(800 * 0.80, 24.0));
+      expect(initialRect.top, greaterThan(120.0));
+
+      // Tap input field to focus/begin typing
+      await tester.tap(find.byKey(const Key('typing_trigger_field')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 420));
+      await tester.pumpAndSettle();
+
+      final expandedRect = tester.getRect(find.byType(SwipeDismissBottomSheet));
+      expect(expandedRect.height, greaterThan(initialRect.height + 100.0));
+      expect(expandedRect.top, lessThanOrEqualTo(40.0));
+    });
+  });
+
+  group('UserProfileModel Category Edit Helpers', () {
+    test('renames default and custom categories and excludes hidden defaults', () {
+      final step1 = UserProfileModel.computeRenamedCategoryLists(
+        defaultCategories: AppConstants.expenseCategories,
+        currentCustom: const ['Subscriptions'],
+        currentHidden: const [],
+        oldName: 'Food',
+        newName: 'Dining Out',
+      );
+      expect(step1.hidden, contains('Food'));
+      expect(step1.custom, containsAll(['Subscriptions', 'Dining Out']));
+
+      final profile1 = UserProfileModel(
+        id: 'u1',
+        email: 'a@b.com',
+        displayName: 'User',
+        customExpenseCategories: step1.custom,
+        hiddenExpenseCategories: step1.hidden,
+      );
+      final visible1 = UserProfileModel.getCategoriesForType('expense', profile1);
+      expect(visible1, isNot(contains('Food')));
+      expect(visible1, contains('Dining Out'));
+      expect(visible1, contains('Subscriptions'));
+
+      final step2 = UserProfileModel.computeRenamedCategoryLists(
+        defaultCategories: AppConstants.expenseCategories,
+        currentCustom: step1.custom,
+        currentHidden: step1.hidden,
+        oldName: 'Dining Out',
+        newName: 'Restaurants',
+      );
+      expect(step2.custom, contains('Restaurants'));
+      expect(step2.custom, isNot(contains('Dining Out')));
+
+      final step3 = UserProfileModel.computeRenamedCategoryLists(
+        defaultCategories: AppConstants.expenseCategories,
+        currentCustom: step2.custom,
+        currentHidden: step2.hidden,
+        oldName: 'Restaurants',
+        newName: 'Food',
+      );
+      expect(step3.hidden, isNot(contains('Food')));
+      expect(step3.custom, isNot(contains('Restaurants')));
+    });
   });
 }

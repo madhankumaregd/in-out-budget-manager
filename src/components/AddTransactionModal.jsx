@@ -2,8 +2,9 @@ import { useState, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import toast from "react-hot-toast";
 import { X } from "lucide-react";
+import CategoryField from "./CategoryField";
 
-const AddTransactionModal = ({ type, accounts, onClose, onSave }) => {
+const AddTransactionModal = ({ type, accounts, onClose, onSave, onCategoriesSynced }) => {
   const { currencySymbol } = useAuth();
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
@@ -12,20 +13,6 @@ const AddTransactionModal = ({ type, accounts, onClose, onSave }) => {
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [loading, setLoading] = useState(false);
   const touchStartY = useRef(null);
-
-  const categories = {
-    income: ["Salary", "Freelance", "Investment", "Gift", "Other"],
-    expense: [
-      "Food",
-      "Transport",
-      "Entertainment",
-      "Shopping",
-      "Bills",
-      "Healthcare",
-      "Education",
-      "Other",
-    ],
-  };
 
   const handleTouchStart = (e) => {
     touchStartY.current = e.targetTouches[0].clientY;
@@ -130,19 +117,12 @@ const AddTransactionModal = ({ type, accounts, onClose, onSave }) => {
             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
               Category
             </label>
-            <select
+            <CategoryField
+              type={type}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
-              required
-            >
-              <option value="">Select category</option>
-              {categories[type].map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+              onChange={setCategory}
+              onCategoriesSynced={onCategoriesSynced}
+            />
           </div>
 
           <div>

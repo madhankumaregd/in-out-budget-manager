@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import {
   getUserAccounts,
@@ -28,14 +28,14 @@ import {
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
-import AddAccountModal from "../components/AddAccountModal";
-import AddTransactionModal from "../components/AddTransactionModal";
-import TransferModal from "../components/TransferModal";
-import DashboardDetailModal from "../components/DashboardDetailModal";
-import CategorySpendingModal from "../components/CategorySpendingModal";
-import MonthlySummaryModal from "../components/MonthlySummaryModal";
 import MonthlySummaryChart from "../components/MonthlySummaryChart";
-import AccountDetailModal from "../components/AccountDetailModal";
+const AddAccountModal = lazy(() => import("../components/AddAccountModal"));
+const AddTransactionModal = lazy(() => import("../components/AddTransactionModal"));
+const TransferModal = lazy(() => import("../components/TransferModal"));
+const DashboardDetailModal = lazy(() => import("../components/DashboardDetailModal"));
+const CategorySpendingModal = lazy(() => import("../components/CategorySpendingModal"));
+const MonthlySummaryModal = lazy(() => import("../components/MonthlySummaryModal"));
+const AccountDetailModal = lazy(() => import("../components/AccountDetailModal"));
 import {
   CATEGORY_CHART_COLORS,
   isInitialBalanceTx,
@@ -148,7 +148,8 @@ const Dashboard = () => {
       toast.success("Transaction added successfully!");
     } catch (error) {
       console.error("Error adding transaction:", error);
-      toast.error("Failed to add transaction");
+      toast.error(error?.message || "Failed to add transaction");
+      throw error;
     }
   };
 
@@ -548,77 +549,98 @@ const Dashboard = () => {
         </motion.div>
       </div>
 
-      {/* Modals */}
-      {showAddAccount && (
-        <AddAccountModal
-          onClose={() => setShowAddAccount(false)}
-          onSave={handleAddAccount}
-        />
-      )}
-      {showAddIncome && (
-        <AddTransactionModal
-          type="income"
-          accounts={accounts}
-          onClose={() => setShowAddIncome(false)}
-          onSave={handleAddTransaction}
-        />
-      )}
-      {showAddExpense && (
-        <AddTransactionModal
-          type="expense"
-          accounts={accounts}
-          onClose={() => setShowAddExpense(false)}
-          onSave={handleAddTransaction}
-        />
-      )}
-      {showTransfer && (
-        <TransferModal
-          accounts={accounts}
-          onClose={() => setShowTransfer(false)}
-          onSave={handleAddTransaction}
-        />
-      )}
+      {/* Modals (lazy-loaded on open to minimize initial bundle size) */}
+      <Suspense fallback={null}>
+        {showAddAccount && (
+          <AddAccountModal
+            onClose={() => setShowAddAccount(false)}
+            onSave={handleAddAccount}
+          />
+        )}
+        {showAddIncome && (
+          <AddTransactionModal
+            type="income"
+            accounts={accounts}
+            onClose={() => setShowAddIncome(false)}
+            onSave={handleAddTransaction}
+            onCategoriesSynced={(oldName, newName) => {
+              setTransactions((prev) =>
+                prev.map((t) =>
+                  t.type === "income" && t.category === oldName
+                    ? { ...t, category: newName }
+                    : t
+                )
+              );
+            }}
+          />
+        )}
+        {showAddExpense && (
+          <AddTransactionModal
+            type="expense"
+            accounts={accounts}
+            onClose={() => setShowAddExpense(false)}
+            onSave={handleAddTransaction}
+            onCategoriesSynced={(oldName, newName) => {
+              setTransactions((prev) =>
+                prev.map((t) =>
+                  t.type === "expense" && t.category === oldName
+                    ? { ...t, category: newName }
+                    : t
+                )
+              );
+            }}
+          />
+        )}
+        {showTransfer && (
+          <TransferModal
+            accounts={accounts}
+            onClose={() => setShowTransfer(false)}
+            onSave={handleAddTransaction}
+          />
+        )}
 
-      {/* Detail Modal */}
-      <DashboardDetailModal
-        isOpen={!!detailMode}
-        onClose={() => setDetailMode(null)}
-        mode={detailMode}
-        transactions={transactions}
-        accounts={accounts}
-        initialMonth={statsMonth}
-      />
-
-      {/* Category Spending Month-Swipe Modal */}
-      {showCategoryModal && (
-        <CategorySpendingModal
-          isOpen={showCategoryModal}
-          onClose={() => setShowCategoryModal(false)}
+        {/* Detail Modal */}
+        <DashboardDetailModal
+          isOpen={!!detailMode}
+          onClose={() => setDetailMode(null)}
+          mode={detailMode}
           transactions={transactions}
-          currencySymbol={currencySymbol}
+          accounts={accounts}
+          initialMonth={statsMonth}
         />
-      )}
 
-      {/* Monthly Summary Month-Swipe Modal */}
-      {showMonthlySummaryModal && (
-        <MonthlySummaryModal
-          isOpen={showMonthlySummaryModal}
-          onClose={() => setShowMonthlySummaryModal(false)}
-          transactions={transactions}
-          currencySymbol={currencySymbol}
-        />
-      )}
+        {/* Category Spending Month-Swipe Modal */}
+        {showCategoryModal && (
+          <CategorySpendingModal
+            isOpen={showCategoryModal}
+            onClose={() => setShowCategoryModal(false)}
+            transactions={transactions}
+            currencySymbol={currencySymbol}
+          />
+        )}
 
-      {/* Account Detail Modal */}
-      {selectedDetailAccount && (
-        <AccountDetailModal
-          account={selectedDetailAccount}
-          isOpen={Boolean(selectedDetailAccount)}
-          onClose={() => setSelectedDetailAccount(null)}
-          transactions={transactions}
-          currencySymbol={currencySymbol}
-        />
-      )}
+        {/* Monthly Summary Month-Swipe Modal */}
+        {showMonthlySummaryModal && (
+          <MonthlySummaryModal
+            isOpen={showMonthlySummaryModal}
+            onClose={() => setShowMonthlySummaryModal(false)}
+            transactions={transactions}
+            currencySymbol={currencySymbol}
+          />
+        )}
+
+        {/* Account Detail Modal */}
+        {selectedDetailAccount && (
+          <AccountDetailModal
+            key={selectedDetailAccount.id}
+            account={selectedDetailAccount}
+            isOpen={Boolean(selectedDetailAccount)}
+            onClose={() => setSelectedDetailAccount(null)}
+            transactions={transactions}
+            currencySymbol={currencySymbol}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

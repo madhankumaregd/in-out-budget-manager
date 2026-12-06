@@ -46,7 +46,7 @@ export const showBrowserNotification = (title, body, tag) => {
     try {
       new Notification(title, {
         body,
-        icon: "/favicon.ico",
+        icon: "/favicon.svg",
         tag: tag || "in-and-out-notification",
       });
     } catch (e) {

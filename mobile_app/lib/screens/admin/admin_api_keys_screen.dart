@@ -190,7 +190,7 @@ class _AdminApiKeysScreenState extends State<AdminApiKeysScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                     itemCount: keys.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (ctx, index) {
                     final k = keys[index];
 
@@ -210,7 +210,7 @@ class _AdminApiKeysScreenState extends State<AdminApiKeysScreen> {
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color: AppColors.adminPrimary.withOpacity(0.15),
+                                  color: AppColors.adminPrimary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Icon(Icons.key_rounded, size: 18, color: AppColors.adminPrimary),
@@ -237,7 +237,7 @@ class _AdminApiKeysScreenState extends State<AdminApiKeysScreen> {
                               ),
                               Switch.adaptive(
                                 value: k.isActive,
-                                activeColor: AppColors.incomeGreen,
+                                activeThumbColor: AppColors.incomeGreen,
                                 onChanged: (val) => admin.toggleApiKeyStatus(k.id, val),
                               ),
                               IconButton(

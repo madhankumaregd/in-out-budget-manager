@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';
@@ -90,6 +91,34 @@ class _DangerZoneDialogState extends State<DangerZoneDialog> {
     super.dispose();
   }
 
+  Future<void> _handleVerifyWithGoogle() async {
+    setState(() {
+      _isProcessing = true;
+      _errorMessage = null;
+    });
+    try {
+      final admin = context.read<AdminProvider>();
+      final valid = await admin.verifyAdminWithGoogle();
+      if (!valid) {
+        if (!mounted) return;
+        setState(() {
+          _isProcessing = false;
+          _errorMessage = 'Google verification failed or account mismatch.';
+        });
+        return;
+      }
+      await widget.onConfirm();
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _errorMessage = 'Execution failed: ${e.toString()}';
+      });
+    }
+  }
+
   Future<void> _handleExecute() async {
     final password = _passwordController.text.trim();
     if (password.isEmpty) {
@@ -154,7 +183,7 @@ class _DangerZoneDialogState extends State<DangerZoneDialog> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.expenseRed.withOpacity(0.15),
+                    color: AppColors.expenseRed.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -182,9 +211,9 @@ class _DangerZoneDialogState extends State<DangerZoneDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.expenseRed.withOpacity(0.08),
+                color: AppColors.expenseRed.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.expenseRed.withOpacity(0.3)),
+                border: Border.all(color: AppColors.expenseRed.withValues(alpha: 0.3)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,13 +241,13 @@ class _DangerZoneDialogState extends State<DangerZoneDialog> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: _secondsRemaining > 0
-                      ? const Color(0xFFF59E0B).withOpacity(0.12)
-                      : AppColors.incomeGreen.withOpacity(0.12),
+                      ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
+                      : AppColors.incomeGreen.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _secondsRemaining > 0
-                        ? const Color(0xFFF59E0B).withOpacity(0.4)
-                        : AppColors.incomeGreen.withOpacity(0.4),
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
+                        : AppColors.incomeGreen.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Row(
@@ -331,6 +360,21 @@ class _DangerZoneDialogState extends State<DangerZoneDialog> {
               Text(
                 _errorMessage!,
                 style: const TextStyle(color: AppColors.expenseRed, fontSize: 11, fontWeight: FontWeight.bold),
+              ),
+            ],
+
+            if (FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'google.com') == true) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _isProcessing ||
+                          (widget.isPermanentDestruction && (_secondsRemaining > 0 || !_acknowledged))
+                      ? null
+                      : _handleVerifyWithGoogle,
+                  icon: const Icon(Icons.verified_user_outlined, size: 16),
+                  label: const Text('Re-verify with Google Account', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
               ),
             ],
 

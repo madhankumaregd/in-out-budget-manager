@@ -1,7 +1,9 @@
 import { useState, useRef } from "react";
 import { X } from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
 
 const AddAccountModal = ({ onClose, onSave }) => {
+  const { userProfile } = useAuth();
   const [name, setName] = useState("");
   const [type, setType] = useState("bank");
   const [balance, setBalance] = useState("");
@@ -24,14 +26,17 @@ const AddAccountModal = ({ onClose, onSave }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    await onSave({
-      name,
-      type,
-      balance: parseFloat(balance) || 0,
-      currency: "USD",
-    });
-    setLoading(false);
-    onClose();
+    try {
+      await onSave({
+        name,
+        type,
+        balance: parseFloat(balance) || 0,
+        currency: userProfile?.currency || "INR",
+      });
+      onClose();
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

@@ -36,10 +36,10 @@ class TransactionTile extends StatelessWidget {
 
     final Color badgeColor = isDark
         ? (isIncome
-            ? AppColors.incomeGreen.withOpacity(0.18)
+            ? AppColors.incomeGreen.withValues(alpha: 0.18)
             : isExpense
-                ? AppColors.expenseRed.withOpacity(0.18)
-                : AppColors.transferBlue.withOpacity(0.18))
+                ? AppColors.expenseRed.withValues(alpha: 0.18)
+                : AppColors.transferBlue.withValues(alpha: 0.18))
         : (isIncome
             ? AppColors.incomeBg
             : isExpense

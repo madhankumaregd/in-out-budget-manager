@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/account_model.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import 'anchored_dropdown_field.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class EditAccountSheet extends StatefulWidget {
@@ -160,8 +161,10 @@ class _EditAccountSheetState extends State<EditAccountSheet> {
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textColor),
         ),
         const SizedBox(height: 6),
-        DropdownButtonFormField<String>(
-          value: _selectedType,
+        AnchoredDropdownField<String>(
+          value: AppConstants.accountTypes.any((t) => t['id'] == _selectedType)
+              ? _selectedType
+              : 'other',
           dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           style: TextStyle(color: textColor, fontSize: 14),
           decoration: InputDecoration(
@@ -182,7 +185,7 @@ class _EditAccountSheetState extends State<EditAccountSheet> {
             ),
           ),
           items: AppConstants.accountTypes.map((t) {
-            return DropdownMenuItem(
+            return AnchoredDropdownOption(
               value: t['id']!,
               child: Text(t['label']!, style: TextStyle(color: textColor)),
             );

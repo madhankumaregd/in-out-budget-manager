@@ -23,12 +23,22 @@ import {
   AlertTriangle,
   Copy,
   Check,
+  Shield,
   ShieldCheck,
   ShieldAlert,
   UserX,
   UserCheck,
 } from "lucide-react";
 import toast from "react-hot-toast";
+
+const SortIcon = ({ field, sortField, sortAsc }) => {
+  if (sortField !== field) return null;
+  return sortAsc ? (
+    <ChevronUp className="w-3.5 h-3.5 inline ml-1" />
+  ) : (
+    <ChevronDown className="w-3.5 h-3.5 inline ml-1" />
+  );
+};
 
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
@@ -44,10 +54,6 @@ const AdminUsers = () => {
   const [copiedId, setCopiedId] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
   const fetchUsers = async () => {
     setLoading(true);
     try {
@@ -60,6 +66,13 @@ const AdminUsers = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchUsers();
+    };
+    load();
+  }, []);
 
   const handleCopyId = (userId, e) => {
     e?.stopPropagation();
@@ -180,15 +193,6 @@ const AdminUsers = () => {
       setSortField(field);
       setSortAsc(false);
     }
-  };
-
-  const SortIcon = ({ field }) => {
-    if (sortField !== field) return null;
-    return sortAsc ? (
-      <ChevronUp className="w-3.5 h-3.5 inline ml-1" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 inline ml-1" />
-    );
   };
 
   const formatDate = (date) => {
@@ -351,19 +355,19 @@ const AdminUsers = () => {
                   className="text-left px-5 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-200 transition-colors"
                   onClick={() => toggleSort("createdAt")}
                 >
-                  Joined <SortIcon field="createdAt" />
+                  Joined <SortIcon field="createdAt" sortField={sortField} sortAsc={sortAsc} />
                 </th>
                 <th
                   className="text-right px-5 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-200 transition-colors"
                   onClick={() => toggleSort("totalBalance")}
                 >
-                  Balance <SortIcon field="totalBalance" />
+                  Balance <SortIcon field="totalBalance" sortField={sortField} sortAsc={sortAsc} />
                 </th>
                 <th
                   className="text-right px-5 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-200 transition-colors"
                   onClick={() => toggleSort("transactionCount")}
                 >
-                  Txns <SortIcon field="transactionCount" />
+                  Txns <SortIcon field="transactionCount" sortField={sortField} sortAsc={sortAsc} />
                 </th>
                 <th className="text-right px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">
                   Actions

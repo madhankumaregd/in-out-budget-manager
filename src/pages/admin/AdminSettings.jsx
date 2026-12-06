@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   getAdminSettings,
   updateAdminSettings,
@@ -21,23 +20,16 @@ import {
   Trash2,
   RefreshCw,
   Info,
-  CheckCircle,
-  XCircle,
   ToggleLeft,
   ToggleRight,
   UserPlus,
   UserCheck,
-  UserX,
   Crown,
-  ArrowRightLeft,
-  X,
   Mail,
-  Check,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
 const AdminSettings = () => {
-  const navigate = useNavigate();
   const {
     adminEmail,
     primaryAdmin,
@@ -48,7 +40,6 @@ const AdminSettings = () => {
     refreshAdmins,
   } = useAdmin();
 
-  const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -75,25 +66,28 @@ const AdminSettings = () => {
   const [deleting, setDeleting] = useState(false);
   const [showDangerZone, setShowDangerZone] = useState(false);
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
   const fetchSettings = async () => {
     setLoading(true);
     try {
       const data = await getAdminSettings();
-      setSettings(data);
       setAppVersion(data?.appVersion || "");
       setAppName(data?.appName || "");
       setMaintenanceMode(data?.maintenanceMode || false);
       if (refreshAdmins) await refreshAdmins();
-    } catch (error) {
-      console.error("Error:", error);
+    } catch (err) {
+      console.error("Error loading settings:", err);
+      toast.error("Failed to load settings");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const init = async () => {
+      await fetchSettings();
+    };
+    init();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── Add a new administrator ───
   const handleAddNewAdmin = async (e) => {
@@ -139,7 +133,7 @@ const AdminSettings = () => {
       });
       toast.success("Settings saved successfully!");
       await fetchSettings();
-    } catch (error) {
+    } catch {
       toast.error("Failed to save settings");
     } finally {
       setSaving(false);
@@ -179,7 +173,7 @@ const AdminSettings = () => {
       toast.success("All user data has been deleted");
       setDeleteConfirmText("");
       setShowDangerZone(false);
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete all data");
     } finally {
       setDeleting(false);

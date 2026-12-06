@@ -1,17 +1,20 @@
-# mobile_app
+# IN & OUT Budget Manager (Flutter — Android & iOS)
 
-A new Flutter project.
+Cross-platform Flutter client for the **IN & OUT** personal finance platform (`Firebase Auth`, `Cloud Firestore`, `Provider`, `fl_chart`, `flutter_local_notifications`).
 
-## Getting Started
+For full system architecture, security rules, Web setup, API documentation, and size optimizations, see the root [README.md](../README.md).
 
-This project is a starting point for a Flutter application.
+## Quick Commands
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter analyze
+flutter test
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+# Compact obfuscated ARM64 Android APK
+flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/app/outputs/symbols
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+# iOS (macOS + Xcode required; add GoogleService-Info.plist first)
+cd ios && pod install && cd ..
+flutter build ios --release
+```

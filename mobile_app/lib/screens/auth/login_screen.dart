@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -84,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (_isLogin) {
-        await auth.signIn(email, password.trim());
+        await auth.signIn(email, password);
         if (!mounted) return;
         setState(() => _submitting = false);
         if (Navigator.of(context, rootNavigator: true).canPop()) {
@@ -92,16 +94,15 @@ class _LoginScreenState extends State<LoginScreen> {
               .pushNamedAndRemoveUntil('/auth', (_) => false);
         }
       } else {
-        final trimmedPwd = password.trim();
-        final confirm = _confirmPasswordController.text.trim();
-        if (trimmedPwd != confirm) {
+        final confirm = _confirmPasswordController.text;
+        if (password != confirm) {
           setState(() {
             _localError = 'Password mismatch: Passwords do not match.';
             _submitting = false;
           });
           return;
         }
-        final pwdErr = PasswordValidator.validate(trimmedPwd);
+        final pwdErr = PasswordValidator.validate(password);
         if (pwdErr != null) {
           setState(() {
             _localError = pwdErr;
@@ -112,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         await auth.signUp(
           email: email,
-          password: trimmedPwd,
+          password: password,
           displayName: _nameController.text.trim().isNotEmpty
               ? _nameController.text.trim()
               : null,
@@ -152,7 +153,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (mounted) {
         String msg = e.toString().replaceFirst('Exception: ', '');
-        if (msg.contains('10:') || msg.contains('sign_in_failed') || msg.contains('com.google.android.gms')) {
+        if (!kIsWeb && Platform.isIOS && (msg.contains('GIDClientID') || msg.contains('URL scheme') || msg.contains('GoogleService-Info'))) {
+          msg = 'Google Sign-In requires GoogleService-Info.plist and GIDClientID URL scheme in the iOS Runner bundle. Please sign in with Email and Password below.';
+        } else if (msg.contains('10:') || msg.contains('sign_in_failed') || msg.contains('com.google.android.gms')) {
           msg = 'Google Sign-In service is not registered with your debug SHA-1 key. Please sign in with your Email and Password below, or add the SHA-1 fingerprint in Firebase Console.';
         }
         setState(() {
@@ -196,11 +199,11 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 440),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.96),
+                  color: Colors.white.withValues(alpha: 0.96),
                   borderRadius: BorderRadius.circular(isCompact ? 24 : 32),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.18),
+                      color: Colors.black.withValues(alpha: 0.18),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                     ),
@@ -222,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(isCompact ? 18 : 22),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primaryIndigo.withOpacity(0.35),
+                            color: AppColors.primaryIndigo.withValues(alpha: 0.35),
                             blurRadius: 16,
                             offset: const Offset(0, 6),
                           ),
@@ -310,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     boxShadow: _isLogin
                                         ? [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.06),
+                                              color: Colors.black.withValues(alpha: 0.06),
                                               blurRadius: 4,
                                               offset: const Offset(0, 2),
                                             )
@@ -353,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     boxShadow: !_isLogin
                                         ? [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.06),
+                                              color: Colors.black.withValues(alpha: 0.06),
                                               blurRadius: 4,
                                               offset: const Offset(0, 2),
                                             )
@@ -480,7 +483,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primaryIndigo.withOpacity(0.35),
+                            color: AppColors.primaryIndigo.withValues(alpha: 0.35),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),

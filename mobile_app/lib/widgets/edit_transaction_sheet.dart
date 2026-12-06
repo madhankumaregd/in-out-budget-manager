@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/account_model.dart';
 import '../models/transaction_model.dart';
+import '../models/user_profile_model.dart';
+import '../providers/auth_provider.dart';
 import '../core/constants/app_colors.dart';
-import '../core/constants/app_constants.dart';
 import '../core/utils/date_formatter.dart';
+import 'anchored_dropdown_field.dart';
+import 'category_manager_dialog.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 import 'confirm_dialog.dart';
 
@@ -141,9 +145,16 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = _type == 'income'
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
+    final profile = context.watch<AuthProvider>().userProfile;
+    final categories = _type == 'transfer'
+        ? <String>['Transfer']
+        : UserProfileModel.getCategoriesForType(_type, profile);
+    if (_type != 'transfer' &&
+        _category.isNotEmpty &&
+        _category != 'Transfer' &&
+        !categories.contains(_category)) {
+      categories.add(_category);
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final toggleBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
@@ -240,7 +251,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
 
         if (_type == 'transfer') ...[
           // From Account
-          DropdownButtonFormField<String>(
+          AnchoredDropdownField<String>(
             value: validFromAccountId,
             dropdownColor: dropdownBg,
             style: TextStyle(color: textPrimary, fontSize: 14),
@@ -250,7 +261,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               fillColor: inputBg,
             ),
             items: widget.accounts.map((acc) {
-              return DropdownMenuItem(
+              return AnchoredDropdownOption(
                 value: acc.id,
                 child: Text(
                   '${acc.name} (${widget.currencySymbol}${acc.balance.toStringAsFixed(2)})',
@@ -265,7 +276,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
           const SizedBox(height: 14),
 
           // To Account
-          DropdownButtonFormField<String>(
+          AnchoredDropdownField<String>(
             value: validToAccountId,
             dropdownColor: dropdownBg,
             style: TextStyle(color: textPrimary, fontSize: 14),
@@ -275,41 +286,40 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               fillColor: inputBg,
             ),
             items: widget.accounts.map((acc) {
-              return DropdownMenuItem(
+              return AnchoredDropdownOption(
                 value: acc.id,
+                enabled: acc.id != validFromAccountId,
                 child: Text(
                   '${acc.name} (${widget.currencySymbol}${acc.balance.toStringAsFixed(2)})',
-                  style: TextStyle(color: textPrimary),
+                  style: TextStyle(
+                    color: acc.id != validFromAccountId ? textPrimary : Colors.grey,
+                  ),
                 ),
               );
             }).toList(),
             onChanged: (val) => setState(() => _toAccountId = val),
           ),
         ] else ...[
-          // Category
-          DropdownButtonFormField<String>(
-            value: categories.contains(_category) ? _category : categories.first,
-            dropdownColor: dropdownBg,
-            style: TextStyle(color: textPrimary, fontSize: 14),
-            decoration: InputDecoration(
-              labelText: 'Category',
-              filled: true,
-              fillColor: inputBg,
-            ),
-            items: categories.map((cat) {
-              return DropdownMenuItem(
-                value: cat,
-                child: Text(cat, style: TextStyle(color: textPrimary)),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) setState(() => _category = val);
+          // Category with Add / Edit Manager
+          CategorySelectorField(
+            type: _type,
+            selectedCategory: _category,
+            categories: categories,
+            dropdownBg: dropdownBg,
+            inputBg: inputBg,
+            inputBorder: inputBorder,
+            textPrimary: textPrimary,
+            onCategorySelected: (val) => setState(() => _category = val),
+            onCategoryRenamed: (oldName, newName) {
+              if (_category == oldName) {
+                setState(() => _category = newName);
+              }
             },
           ),
           const SizedBox(height: 14),
 
           // Account
-          DropdownButtonFormField<String>(
+          AnchoredDropdownField<String>(
             value: validFromAccountId,
             dropdownColor: dropdownBg,
             style: TextStyle(color: textPrimary, fontSize: 14),
@@ -319,7 +329,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               fillColor: inputBg,
             ),
             items: widget.accounts.map((acc) {
-              return DropdownMenuItem(
+              return AnchoredDropdownOption(
                 value: acc.id,
                 child: Text(
                   '${acc.name} (${widget.currencySymbol}${acc.balance.toStringAsFixed(2)})',
@@ -481,14 +491,16 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
+          final profile = context.read<AuthProvider>().userProfile;
           setState(() {
             _type = type;
-            if (type == 'income') {
-              _category = AppConstants.incomeCategories.first;
-            } else if (type == 'expense') {
-              _category = AppConstants.expenseCategories.first;
-            } else {
+            if (type == 'transfer') {
               _category = 'Transfer';
+            } else {
+              _category = UserProfileModel.getCategoriesForType(
+                type,
+                profile,
+              ).first;
             }
           });
         },
