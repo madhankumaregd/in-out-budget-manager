@@ -102,6 +102,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       return;
     }
 
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _isLoading = true);
     try {
       await widget.onSave(
@@ -113,6 +114,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         description: _descriptionController.text.trim(),
       );
       if (mounted) Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(_type == 'income' ? 'Income added' : 'Expense added'),
+          backgroundColor: AppColors.incomeGreen,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');

@@ -489,24 +489,6 @@ class BudgetProvider extends ChangeNotifier {
       date: date,
       description: description,
     );
-
-    // Persist & fire instant notification for newly added transaction
-    final typeLabel = type == 'income'
-        ? 'Income Added'
-        : (type == 'transfer' ? 'Transfer Completed' : 'Expense Recorded');
-    final formattedAmount = '₹${amount.toStringAsFixed(2)}';
-    final body =
-        '$formattedAmount · $category${description.isNotEmpty ? ' ($description)' : ''}';
-    unawaited(
-      NotificationService.instance.recordTransactionNotification(
-        userId: _currentUserId!,
-        title: typeLabel,
-        message: body,
-        txType: type,
-        amount: amount,
-        category: category,
-      ),
-    );
   }
 
   Future<void> createTransaction(Map<String, dynamic> data) async {

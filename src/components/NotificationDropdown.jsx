@@ -61,10 +61,12 @@ const NotificationDropdown = () => {
   const getIconForType = (type) => {
     switch (type) {
       case "security_low_balance":
+      case "weekly_low_balance":
         return <ShieldAlert className="w-4 h-4 text-red-500" />;
       case "overdraft":
         return <AlertTriangle className="w-4 h-4 text-red-500" />;
       case "daily_summary":
+      case "weekly_summary":
         return <BarChart2 className="w-4 h-4 text-violet-600" />;
       case "high_expense":
         return <TrendingDown className="w-4 h-4 text-red-500" />;

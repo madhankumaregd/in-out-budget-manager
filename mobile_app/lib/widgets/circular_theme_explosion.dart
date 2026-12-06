@@ -2,7 +2,9 @@ import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';
+import '../providers/theme_provider.dart';
 
 class ThemeExplosionEffect extends StatefulWidget {
   final Widget child;
@@ -49,8 +51,20 @@ class ThemeExplosionEffectState extends State<ThemeExplosionEffect>
       curve: Curves.easeInOutCubic,
     );
 
+    _animation.addListener(() {
+      if (!_isExploding || !mounted) return;
+      if (_animation.value >= 0.72) {
+        try {
+          context.read<ThemeProvider>().setTransitionOverlayDark(null);
+        } catch (_) {}
+      }
+    });
+
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
+        try {
+          context.read<ThemeProvider>().setTransitionOverlayDark(null);
+        } catch (_) {}
         setState(() {
           _isExploding = false;
           _oldScreenSnapshot?.dispose();
@@ -82,21 +96,41 @@ class ThemeExplosionEffectState extends State<ThemeExplosionEffect>
       return;
     }
     _lastExplodeTime = now;
+
+    ThemeProvider? themeProv;
+    try {
+      themeProv = context.read<ThemeProvider>();
+    } catch (_) {}
+
+    final pixelRatio =
+        (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.5).clamp(1.0, 2.0);
     try {
       final boundary =
           _boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary != null) {
-        final image = await boundary.toImage(pixelRatio: 1.5);
+        final image = await boundary.toImage(pixelRatio: pixelRatio);
+        if (!mounted) {
+          image.dispose();
+          return;
+        }
+        _oldScreenSnapshot?.dispose();
         _oldScreenSnapshot = image;
       }
     } catch (_) {}
 
+    if (!mounted) return;
+
+    // Hold the old status-bar icon brightness until the circular burst sweeps up
+    themeProv?.setTransitionOverlayDark(!toDarkMode);
+
+    _controller.value = 0.0;
     setState(() {
       _origin = origin;
       _isExploding = true;
     });
 
-    // Switch theme immediately so the new theme is rendered inside the expanding circular clip!
+    // Switch theme immediately so the new theme renders inside the expanding circle
+    // while frame 0 clips it at radius 0.0 (preventing any 1-frame flash).
     onTrigger();
 
     _controller.forward(from: 0.0);
@@ -175,7 +209,13 @@ class _CircularRevealClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    if (!isExploding || progress <= 0.0 || progress >= 1.0) {
+    if (!isExploding) {
+      return Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    }
+    if (progress <= 0.0) {
+      return Path()..addOval(Rect.fromCircle(center: origin, radius: 0.0));
+    }
+    if (progress >= 1.0) {
       return Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     }
 

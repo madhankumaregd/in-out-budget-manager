@@ -62,13 +62,14 @@ class InOutBudgetApp extends StatelessWidget {
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, _) {
           final isDark = themeProvider.isDark(context);
+          final overlayDark = themeProvider.effectiveSystemOverlayDark(context);
           SystemChrome.setSystemUIOverlayStyle(
             SystemUiOverlayStyle(
-              statusBarColor: isDark ? Colors.black : Colors.white,
-              statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-              statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: overlayDark ? Brightness.light : Brightness.dark,
+              statusBarBrightness: overlayDark ? Brightness.dark : Brightness.light,
               systemNavigationBarColor: isDark ? Colors.black : Colors.white,
-              systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+              systemNavigationBarIconBrightness: overlayDark ? Brightness.light : Brightness.dark,
             ),
           );
           return MaterialApp(
@@ -79,6 +80,7 @@ class InOutBudgetApp extends StatelessWidget {
             themeMode: themeProvider.themeMode,
             home: const AuthWrapper(),
             routes: {
+              '/auth': (context) => const AuthWrapper(),
               '/login': (context) => const LoginScreen(),
               '/onboarding': (context) => const OnboardingScreen(),
               '/dashboard': (context) => const MainNavigationScreen(initialIndex: 0),
@@ -115,7 +117,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
-    if (auth.isLoading) {
+    if (auth.isInitializing) {
       return Scaffold(
         body: Container(
           decoration: const BoxDecoration(
@@ -189,15 +191,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
       );
     }
 
-    // User is not logged in
-    if (auth.currentUser == null) {
-      return const LoginScreen();
-    }
-
-    // Account is disabled by admin
-    if (auth.isUserDisabled) {
+    // Account deactivated notice (stays visible even after forced sign-out)
+    if (auth.accountDisabledNotice ||
+        (auth.currentUser != null && auth.isUserDisabled)) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -210,19 +209,28 @@ class _AuthWrapperState extends State<AuthWrapper> {
                   color: AppColors.expenseRed,
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Account Deactivated',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Your account has been deactivated by the system administrator. Please reach out to egdmadhankumar@gmail.com for assistance.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isDark
+                        ? AppColors.textMuted
+                        : AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () => auth.signOut(),
+                  onPressed: () => auth.dismissDisabledNotice(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryIndigo,
                     foregroundColor: Colors.white,
@@ -234,6 +242,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
           ),
         ),
       );
+    }
+
+    // User is not logged in
+    if (auth.currentUser == null) {
+      return const LoginScreen();
     }
 
     // Needs onboarding

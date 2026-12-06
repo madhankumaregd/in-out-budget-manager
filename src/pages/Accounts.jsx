@@ -15,7 +15,6 @@ import {
   User,
   Mail,
   Edit2,
-  Save,
   X,
   Wallet,
   CreditCard,
@@ -28,6 +27,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import AccountDetailModal from "../components/AccountDetailModal";
+import EditProfileModal from "../components/EditProfileModal";
 
 const Accounts = () => {
   const { currentUser, userProfile, setUserProfile, currencySymbol, logout } =
@@ -38,13 +38,7 @@ const Accounts = () => {
   const [loading, setLoading] = useState(true);
   const [editingAccount, setEditingAccount] = useState(null);
   const [selectedDetailAccount, setSelectedDetailAccount] = useState(null);
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [profileForm, setProfileForm] = useState({
-    displayName: "",
-    email: "",
-    phone: "",
-    currency: "INR",
-  });
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
 
   const fetchData = async () => {
     if (!currentUser) return;
@@ -63,12 +57,7 @@ const Accounts = () => {
         currencySymbol
       );
       if (profileData) {
-        setProfileForm({
-          displayName: profileData.displayName || "",
-          email: profileData.email || currentUser.email,
-          phone: profileData.phone || "",
-          currency: profileData.currency || "INR",
-        });
+        setUserProfile(profileData);
       }
     } catch (err) {
       console.error("Error loading data:", err);
@@ -116,20 +105,15 @@ const Accounts = () => {
     }
   };
 
-  const handleUpdateProfile = async () => {
+  const handleUpdateProfile = async (updatedProfile) => {
     try {
-      if (profileForm.phone && !profileForm.phone.startsWith("+")) {
-        toast.error("Phone must include country code (e.g. +91...)");
-        return;
-      }
-
-      await updateUserProfile(currentUser.uid, profileForm);
-      setUserProfile(profileForm);
-      setIsEditingProfile(false);
+      await updateUserProfile(currentUser.uid, updatedProfile);
+      setUserProfile(updatedProfile);
       toast.success("Profile updated successfully!");
     } catch (err) {
       console.error("Error updating profile:", err);
       toast.error(err.message || "Failed to update profile");
+      throw err;
     }
   };
 
@@ -173,167 +157,55 @@ const Accounts = () => {
                 Manage your personal information and preferences
               </p>
             </div>
-            {!isEditingProfile && (
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => setIsEditingProfile(true)}
-                className="bg-indigo-600 text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 hover:bg-indigo-700 transition shadow-xs"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-                <span>Edit Profile</span>
-              </motion.button>
-            )}
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setShowEditProfileModal(true)}
+              className="bg-indigo-600 text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 hover:bg-indigo-700 transition shadow-xs"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>Edit Profile</span>
+            </motion.button>
           </div>
 
-          {isEditingProfile ? (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="grid grid-cols-1 md:grid-cols-2 gap-4"
-            >
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    value={profileForm.displayName}
-                    onChange={(e) =>
-                      setProfileForm({
-                        ...profileForm,
-                        displayName: e.target.value,
-                      })
-                    }
-                    className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="email"
-                    value={profileForm.email}
-                    disabled
-                    className="w-full pl-10 pr-4 py-2 bg-gray-100 border border-gray-200 rounded-xl text-sm text-gray-500 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
-                  Phone
-                </label>
-                <div className="relative">
-                  <Phone className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="tel"
-                    value={profileForm.phone}
-                    onChange={(e) =>
-                      setProfileForm({
-                        ...profileForm,
-                        phone: e.target.value,
-                      })
-                    }
-                    placeholder="+91..."
-                    className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
-                  Currency
-                </label>
-                <select
-                  value={profileForm.currency}
-                  onChange={(e) =>
-                    setProfileForm({
-                      ...profileForm,
-                      currency: e.target.value,
-                    })
-                  }
-                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                >
-                  <option value="INR">Indian Rupee (₹)</option>
-                  <option value="USD">US Dollar ($)</option>
-                  <option value="EUR">Euro (€)</option>
-                  <option value="GBP">British Pound (£)</option>
-                </select>
-              </div>
-
-              <div className="flex gap-3 pt-2 md:col-span-2">
-                <button
-                  onClick={handleUpdateProfile}
-                  className="bg-emerald-600 text-white px-5 py-2 rounded-xl text-sm font-semibold flex items-center space-x-2 hover:bg-emerald-700 transition shadow-xs"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save Changes</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setIsEditingProfile(false);
-                    setProfileForm({
-                      displayName: userProfile?.displayName || "",
-                      email: userProfile?.email || currentUser.email,
-                      phone: userProfile?.phone || "",
-                      currency: userProfile?.currency || "INR",
-                    });
-                  }}
-                  className="bg-gray-100 text-gray-700 px-5 py-2 rounded-xl text-sm font-semibold flex items-center space-x-2 hover:bg-gray-200 transition"
-                >
-                  <X className="w-4 h-4" />
-                  <span>Cancel</span>
-                </button>
-              </div>
-            </motion.div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-                <User className="w-4 h-4 text-indigo-600" />
-                <div className="truncate">
-                  <p className="text-[11px] text-gray-400 font-medium">Full Name</p>
-                  <p className="text-sm font-semibold text-gray-800 truncate">
-                    {userProfile?.displayName || "Not set"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-                <Mail className="w-4 h-4 text-indigo-600" />
-                <div className="truncate">
-                  <p className="text-[11px] text-gray-400 font-medium">Email</p>
-                  <p className="text-sm font-semibold text-gray-800 truncate">
-                    {userProfile?.email || currentUser?.email}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-                <Phone className="w-4 h-4 text-indigo-600" />
-                <div className="truncate">
-                  <p className="text-[11px] text-gray-400 font-medium">Phone</p>
-                  <p className="text-sm font-semibold text-gray-800 truncate">
-                    {userProfile?.phone || "Not set"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-                <CreditCard className="w-4 h-4 text-indigo-600" />
-                <div className="truncate">
-                  <p className="text-[11px] text-gray-400 font-medium">Currency</p>
-                  <p className="text-sm font-semibold text-gray-800 truncate">
-                    {userProfile?.currency || "INR"} ({currencySymbol})
-                  </p>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+              <User className="w-4 h-4 text-indigo-600" />
+              <div className="truncate">
+                <p className="text-[11px] text-gray-400 font-medium">Full Name</p>
+                <p className="text-sm font-semibold text-gray-800 truncate">
+                  {userProfile?.displayName || "Not set"}
+                </p>
               </div>
             </div>
-          )}
+            <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+              <Mail className="w-4 h-4 text-indigo-600" />
+              <div className="truncate">
+                <p className="text-[11px] text-gray-400 font-medium">Email</p>
+                <p className="text-sm font-semibold text-gray-800 truncate">
+                  {userProfile?.email || currentUser?.email}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+              <Phone className="w-4 h-4 text-indigo-600" />
+              <div className="truncate">
+                <p className="text-[11px] text-gray-400 font-medium">Phone</p>
+                <p className="text-sm font-semibold text-gray-800 truncate">
+                  {userProfile?.phone || "Not set"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+              <CreditCard className="w-4 h-4 text-indigo-600" />
+              <div className="truncate">
+                <p className="text-[11px] text-gray-400 font-medium">Currency</p>
+                <p className="text-sm font-semibold text-gray-800 truncate">
+                  {userProfile?.currency || "INR"} ({currencySymbol})
+                </p>
+              </div>
+            </div>
+          </div>
         </motion.div>
 
         {/* ─── Accounts Section ─── */}
@@ -526,6 +398,15 @@ const Accounts = () => {
         onEdit={(accId) => setEditingAccount(accId)}
         onDelete={(accId) => requestDeleteAccount(accId)}
       />
+
+      {showEditProfileModal && (
+        <EditProfileModal
+          initialProfile={userProfile}
+          fallbackEmail={currentUser?.email}
+          onClose={() => setShowEditProfileModal(false)}
+          onSave={handleUpdateProfile}
+        />
+      )}
 
       {/* ─── Edit Account Modal (with Swipe Down to close & X button) ─── */}
       {currentEditingAccountObj && (

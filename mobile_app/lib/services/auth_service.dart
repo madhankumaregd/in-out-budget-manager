@@ -13,10 +13,62 @@ class AuthService {
     String email,
     String password,
   ) async {
-    return await _auth.signInWithEmailAndPassword(
+    final credential = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
+    await credential.user?.getIdToken(true);
+    return credential;
+  }
+
+  Future<T> _runWithAuthTokenRetry<T>(
+    User user,
+    Future<T> Function() action,
+  ) async {
+    await user.getIdToken(true);
+    try {
+      return await action();
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
+        // Wait briefly for Firestore SDK to propagate the newly refreshed ID token.
+        await Future.delayed(const Duration(milliseconds: 250));
+        await user.getIdToken(true);
+        return await action();
+      }
+      rethrow;
+    }
+  }
+
+  Future<bool> _isEmailAdmin(String cleanEmail) async {
+    if (cleanEmail == 'egdmadhankumar@gmail.com') return true;
+    try {
+      final adminSnap =
+          await _firestore.collection('adminConfig').doc('settings').get();
+      if (adminSnap.exists) {
+        final data = adminSnap.data();
+        final emails = (data?['adminEmails'] as List?)
+                ?.map((e) => e.toString().toLowerCase().trim())
+                .toList() ??
+            [];
+        final primary =
+            data?['primaryAdmin']?.toString().toLowerCase().trim() ?? '';
+        return emails.contains(cleanEmail) || primary == cleanEmail;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> _getUserDocFresh(
+    DocumentReference<Map<String, dynamic>> docRef,
+  ) async {
+    try {
+      return await docRef.get(const GetOptions(source: Source.server));
+    } on FirebaseException catch (e) {
+      if (e.code == 'unavailable') {
+        return await docRef.get();
+      }
+      rethrow;
+    }
   }
 
   Future<UserCredential?> signInWithGoogle() async {
@@ -48,40 +100,34 @@ class AuthService {
 
     final user = userCredential.user;
     if (user != null) {
-      final docRef = _firestore.collection('users').doc(user.uid);
-      final docSnap = await docRef.get();
+      try {
+        await _runWithAuthTokenRetry(user, () async {
+          final docRef = _firestore.collection('users').doc(user.uid);
+          final docSnap = await _getUserDocFresh(docRef);
 
-      bool isEmailAdmin = false;
-      final cleanEmail = user.email?.toLowerCase().trim() ?? '';
-      if (cleanEmail == 'egdmadhankumar@gmail.com') {
-        isEmailAdmin = true;
-      } else {
-        try {
-          final adminSnap = await _firestore.collection('adminConfig').doc('settings').get();
-          if (adminSnap.exists) {
-            final data = adminSnap.data();
-            final emails = (data?['adminEmails'] as List?)?.map((e) => e.toString().toLowerCase().trim()).toList() ?? [];
-            final primary = data?['primaryAdmin']?.toString().toLowerCase().trim() ?? '';
-            if (emails.contains(cleanEmail) || primary == cleanEmail) {
-              isEmailAdmin = true;
-            }
+          final cleanEmail = user.email?.toLowerCase().trim() ?? '';
+          final isEmailAdmin = await _isEmailAdmin(cleanEmail);
+
+          if (!docSnap.exists) {
+            await docRef.set({
+              'email': user.email,
+              'displayName':
+                  user.displayName ?? user.email?.split('@').first ?? 'User',
+              'currency': 'INR',
+              'currencySymbol': '₹',
+              'status': 'active',
+              'disabled': false,
+              'role': isEmailAdmin ? 'admin' : 'user',
+              'createdAt': Timestamp.now(),
+            });
+          } else if (isEmailAdmin && docSnap.data()?['role'] != 'admin') {
+            await docRef.set({'role': 'admin'}, SetOptions(merge: true));
           }
-        } catch (_) {}
-      }
-
-      if (!docSnap.exists) {
-        await docRef.set({
-          'email': user.email,
-          'displayName': user.displayName ?? user.email?.split('@').first ?? 'User',
-          'currency': 'INR',
-          'currencySymbol': '₹',
-          'status': 'active',
-          'disabled': false,
-          'role': isEmailAdmin ? 'admin' : 'user',
-          'createdAt': Timestamp.now(),
         });
-      } else if (isEmailAdmin && docSnap.data()?['role'] != 'admin') {
-        await docRef.set({'role': 'admin'}, SetOptions(merge: true));
+      } catch (_) {
+        // Fail closed so a failed Firestore check never leaves FirebaseAuth signed in.
+        await signOut();
+        rethrow;
       }
     }
 
@@ -100,42 +146,35 @@ class AuthService {
 
     final user = credential.user;
     if (user != null) {
-      if (displayName != null && displayName.isNotEmpty) {
-        await user.updateDisplayName(displayName);
+      try {
+        if (displayName != null && displayName.isNotEmpty) {
+          await user.updateDisplayName(displayName);
+        }
+
+        await _runWithAuthTokenRetry(user, () async {
+          final cleanEmail = user.email?.toLowerCase().trim() ?? '';
+          final isEmailAdmin = await _isEmailAdmin(cleanEmail);
+
+          // Initialize user document in Firestore (Same structure as website)
+          await _firestore.collection('users').doc(user.uid).set({
+            'email': user.email,
+            'displayName':
+                displayName ?? user.email?.split('@').first ?? 'User',
+            'currency': 'INR',
+            'currencySymbol': '₹',
+            'status': 'active',
+            'disabled': false,
+            'role': isEmailAdmin ? 'admin' : 'user',
+            'createdAt': Timestamp.now(),
+          });
+        });
+
+        // Send email verification
+        await user.sendEmailVerification();
+      } catch (_) {
+        await signOut();
+        rethrow;
       }
-
-      bool isEmailAdmin = false;
-      final cleanEmail = user.email?.toLowerCase().trim() ?? '';
-      if (cleanEmail == 'egdmadhankumar@gmail.com') {
-        isEmailAdmin = true;
-      } else {
-        try {
-          final adminSnap = await _firestore.collection('adminConfig').doc('settings').get();
-          if (adminSnap.exists) {
-            final data = adminSnap.data();
-            final emails = (data?['adminEmails'] as List?)?.map((e) => e.toString().toLowerCase().trim()).toList() ?? [];
-            final primary = data?['primaryAdmin']?.toString().toLowerCase().trim() ?? '';
-            if (emails.contains(cleanEmail) || primary == cleanEmail) {
-              isEmailAdmin = true;
-            }
-          }
-        } catch (_) {}
-      }
-
-      // Initialize user document in Firestore (Same structure as website)
-      await _firestore.collection('users').doc(user.uid).set({
-        'email': user.email,
-        'displayName': displayName ?? user.email?.split('@').first ?? 'User',
-        'currency': 'INR',
-        'currencySymbol': '₹',
-        'status': 'active',
-        'disabled': false,
-        'role': isEmailAdmin ? 'admin' : 'user',
-        'createdAt': Timestamp.now(),
-      });
-
-      // Send email verification
-      await user.sendEmailVerification();
     }
 
     return credential;

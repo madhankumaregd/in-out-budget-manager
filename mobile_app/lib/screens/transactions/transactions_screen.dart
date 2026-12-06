@@ -651,9 +651,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           const SizedBox(height: 6),
 
           // Monthly Total Badges (+Income, -Expense) & Monthly Analysis Button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
@@ -729,6 +732,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ],
       ),

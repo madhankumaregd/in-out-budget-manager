@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/password_validator.dart';
 import '../../services/notification_service.dart';
-import 'onboarding_screen.dart';
-import '../main_navigation_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -49,10 +48,18 @@ class _LoginScreenState extends State<LoginScreen> {
   void _handleSubmit() async {
     setState(() => _localError = null);
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
 
     if (email.isEmpty) {
-      setState(() => _localError = 'Please enter your email address');
+      setState(() => _localError = 'Please enter your User ID (email address).');
+      return;
+    }
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() => _localError = 'Invalid User ID: Please enter a valid email address.');
+      return;
+    }
+    if (!_resetMode && password.trim().isEmpty) {
+      setState(() => _localError = 'Password mismatch: Please enter your password.');
       return;
     }
 
@@ -62,38 +69,39 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       if (_resetMode) {
         await auth.resetPassword(email);
+        if (!mounted) return;
         setState(() {
           _submitting = false;
           _resetMode = false;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Password reset link sent! Please check your email inbox.'),
-              backgroundColor: AppColors.incomeGreen,
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password reset link sent! Please check your email inbox.'),
+            backgroundColor: AppColors.incomeGreen,
+          ),
+        );
         return;
       }
 
       if (_isLogin) {
-        await auth.signIn(email, password);
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-          );
+        await auth.signIn(email, password.trim());
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        if (Navigator.of(context, rootNavigator: true).canPop()) {
+          Navigator.of(context, rootNavigator: true)
+              .pushNamedAndRemoveUntil('/auth', (_) => false);
         }
       } else {
+        final trimmedPwd = password.trim();
         final confirm = _confirmPasswordController.text.trim();
-        if (password != confirm) {
+        if (trimmedPwd != confirm) {
           setState(() {
-            _localError = 'Passwords do not match';
+            _localError = 'Password mismatch: Passwords do not match.';
             _submitting = false;
           });
           return;
         }
-        final pwdErr = PasswordValidator.validate(password);
+        final pwdErr = PasswordValidator.validate(trimmedPwd);
         if (pwdErr != null) {
           setState(() {
             _localError = pwdErr;
@@ -104,21 +112,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
         await auth.signUp(
           email: email,
-          password: password,
+          password: trimmedPwd,
           displayName: _nameController.text.trim().isNotEmpty
               ? _nameController.text.trim()
               : null,
         );
 
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-          );
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        if (Navigator.of(context, rootNavigator: true).canPop()) {
+          Navigator.of(context, rootNavigator: true)
+              .pushNamedAndRemoveUntil('/auth', (_) => false);
         }
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _localError = e.toString().replaceAll('Exception: ', '');
+        _localError = e.toString().replaceFirst('Exception: ', '');
         _submitting = false;
       });
     }
@@ -134,16 +144,14 @@ class _LoginScreenState extends State<LoginScreen> {
       final auth = context.read<AuthProvider>();
       final ok = await auth.signInWithGoogle();
       if (!mounted) return;
-      if (ok) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-        );
-      } else {
-        setState(() => _submitting = false);
+      setState(() => _submitting = false);
+      if (ok && Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true)
+            .pushNamedAndRemoveUntil('/auth', (_) => false);
       }
     } catch (e) {
       if (mounted) {
-        String msg = e.toString().replaceAll('Exception: ', '');
+        String msg = e.toString().replaceFirst('Exception: ', '');
         if (msg.contains('10:') || msg.contains('sign_in_failed') || msg.contains('com.google.android.gms')) {
           msg = 'Google Sign-In service is not registered with your debug SHA-1 key. Please sign in with your Email and Password below, or add the SHA-1 fingerprint in Firebase Console.';
         }
@@ -157,7 +165,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
+    final screenSize = MediaQuery.sizeOf(context);
+    final bool isCompact = screenSize.width < 360 || screenSize.height < 700;
+    final double outerPad = isCompact ? 14 : 24;
+    final double cardHPad = isCompact ? 18 : 28;
+    final double cardVPad = isCompact ? 22 : 34;
+    final double logoSize = isCompact ? 56 : 72;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Theme(
       data: AppTheme.lightTheme,
       child: Scaffold(
         body: Container(
@@ -171,12 +192,12 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(outerPad),
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 440),
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.96),
-                  borderRadius: BorderRadius.circular(32),
+                  borderRadius: BorderRadius.circular(isCompact ? 24 : 32),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withOpacity(0.18),
@@ -185,17 +206,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+                padding: EdgeInsets.symmetric(
+                  horizontal: cardHPad,
+                  vertical: cardVPad,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // ── Brand Logo Section ──
                     Container(
-                      width: 72,
-                      height: 72,
+                      width: logoSize,
+                      height: logoSize,
                       decoration: BoxDecoration(
                         gradient: AppColors.brandGradient,
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(isCompact ? 18 : 22),
                         boxShadow: [
                           BoxShadow(
                             color: AppColors.primaryIndigo.withOpacity(0.35),
@@ -205,20 +229,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       alignment: Alignment.center,
-                      child: const Text(
+                      child: Text(
                         '₹',
                         style: TextStyle(
-                          fontSize: 38,
+                          fontSize: isCompact ? 30 : 38,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    const Text(
+                    SizedBox(height: isCompact ? 10 : 14),
+                    Text(
                       'IN & OUT',
                       style: TextStyle(
-                        fontSize: 26,
+                        fontSize: isCompact ? 22 : 26,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,
                         color: AppColors.primaryIndigo,
@@ -230,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                     ),
 
-                    const SizedBox(height: 24),
+                    SizedBox(height: isCompact ? 16 : 24),
 
                     // ── Error Alert ──
                     if (_localError != null)
@@ -271,9 +295,15 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _isLogin = true),
+                                onTap: () => setState(() {
+                                  _isLogin = true;
+                                  _localError = null;
+                                }),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                    horizontal: 6,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: _isLogin ? Colors.white : Colors.transparent,
                                     borderRadius: BorderRadius.circular(10),
@@ -288,14 +318,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                         : null,
                                   ),
                                   alignment: Alignment.center,
-                                  child: Text(
-                                    'Sign In',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: _isLogin
-                                          ? AppColors.primaryIndigo
-                                          : AppColors.textMuted,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Sign In',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: _isLogin
+                                            ? AppColors.primaryIndigo
+                                            : AppColors.textMuted,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -303,9 +338,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _isLogin = false),
+                                onTap: () => setState(() {
+                                  _isLogin = false;
+                                  _localError = null;
+                                }),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                    horizontal: 6,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: !_isLogin ? Colors.white : Colors.transparent,
                                     borderRadius: BorderRadius.circular(10),
@@ -320,14 +361,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                         : null,
                                   ),
                                   alignment: Alignment.center,
-                                  child: Text(
-                                    'Create Account',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: !_isLogin
-                                          ? AppColors.primaryIndigo
-                                          : AppColors.textMuted,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Create Account',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: !_isLogin
+                                            ? AppColors.primaryIndigo
+                                            : AppColors.textMuted,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -515,12 +561,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             _buildGoogleIcon(),
                             const SizedBox(width: 12),
-                            const Text(
-                              'Continue with Google',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF1E293B),
+                            const Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Continue with Google',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -535,6 +588,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     ),
+  ),
   );
 }
 

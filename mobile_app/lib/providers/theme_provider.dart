@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeProvider extends ChangeNotifier {
   static const String _prefKey = 'app_theme_mode';
   ThemeMode _themeMode = ThemeMode.light;
+  bool? _transitionOverlayDarkOverride;
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -19,6 +20,17 @@ class ThemeProvider extends ChangeNotifier {
     if (_themeMode == ThemeMode.dark) return true;
     if (_themeMode == ThemeMode.light) return false;
     return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+  }
+
+  /// Holds the previous system bar icon brightness during circular theme burst
+  /// until the reveal sweeps past the status bar area.
+  bool effectiveSystemOverlayDark(BuildContext context) =>
+      _transitionOverlayDarkOverride ?? isDark(context);
+
+  void setTransitionOverlayDark(bool? value) {
+    if (_transitionOverlayDarkOverride == value) return;
+    _transitionOverlayDarkOverride = value;
+    notifyListeners();
   }
 
   ThemeProvider() {

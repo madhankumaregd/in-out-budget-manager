@@ -3,18 +3,17 @@ import {
   doc,
   getDocs,
   getDoc,
-  setDoc,
   updateDoc,
   deleteDoc,
   query,
   orderBy,
   limit,
   writeBatch,
-  serverTimestamp,
   Timestamp,
   onSnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { isInitialBalanceTx } from "../utils/budgetHelpers";
 
 /**
  * Request browser desktop notification permission
@@ -180,166 +179,109 @@ export const evaluateAndSyncNotifications = async (
   lastEvaluationTime = nowMs;
 
   const now = new Date();
-  const todayStr = now.toISOString().split("T")[0]; // YYYY-MM-DD
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const todayStr = `${yyyy}-${mm}-${dd}`;
+  const isSaturday = now.getDay() === 6;
   const batch = writeBatch(db);
   let hasWrites = false;
 
-  // 1. SECURITY ALERT: Low bank balance (< 1k, i.e. < 1000)
-  // Only fires once per day per account to prevent spam
-  for (const acc of accounts) {
-    const isBankOrWallet = acc.type === "bank" || acc.type === "wallet";
-    if (isBankOrWallet && acc.balance < 1000 && acc.balance >= 0) {
-      const docId = `low_bal_${acc.id}_${todayStr}`;
+  // 1. WEEKLY LOW BALANCE (< 1000): Saturdays at 11:00 AM
+  if (isSaturday && now.getHours() >= 11) {
+    const lowAccounts = accounts.filter((acc) => Number(acc.balance) < 1000);
+    if (lowAccounts.length > 0) {
+      const docId = `weekly_low_bal_${todayStr}`;
       const docRef = doc(db, "users", userId, "notifications", docId);
       const snap = await getDoc(docRef);
 
       if (!snap.exists()) {
-        const title = "Security Alert: Low Bank Balance";
-        const message = `Account "${acc.name}" balance has dropped to ${currencySymbol}${acc.balance.toFixed(2)}, which is below the safe threshold of ${currencySymbol}1,000.`;
+        const title = "Low Balance Alert";
+        const message =
+          lowAccounts.length === 1
+            ? `${lowAccounts[0].name} balance is ${currencySymbol}${Number(lowAccounts[0].balance).toFixed(2)}, below ${currencySymbol} 1,000.`
+            : `${lowAccounts.length} accounts below ${currencySymbol} 1,000: ${lowAccounts
+                .map((a) => `${a.name} (${currencySymbol}${Number(a.balance).toFixed(2)})`)
+                .join(", ")}.`;
+        const scheduledAt = new Date(yyyy, now.getMonth(), now.getDate(), 11, 0, 0);
+
         batch.set(docRef, {
           title,
           message,
-          type: "security_low_balance",
+          type: "weekly_low_balance",
           severity: "warning",
           read: false,
-          createdAt: serverTimestamp(),
+          createdAt: Timestamp.fromDate(scheduledAt),
           metadata: {
-            accountId: acc.id,
-            accountName: acc.name,
-            balance: acc.balance,
+            date: todayStr,
+            accountCount: lowAccounts.length,
             threshold: 1000,
           },
         });
         hasWrites = true;
         showBrowserNotification(title, message, docId);
       }
-    } else if (acc.balance < 0) {
-      const docId = `overdrawn_${acc.id}_${todayStr}`;
-      const docRef = doc(db, "users", userId, "notifications", docId);
-      const snap = await getDoc(docRef);
-
-      if (!snap.exists()) {
-        const title = "Critical: Overdrawn Account";
-        const message = `Account "${acc.name}" has an overdraft balance of -${currencySymbol}${Math.abs(acc.balance).toFixed(2)}. Immediate action required.`;
-        batch.set(docRef, {
-          title,
-          message,
-          type: "overdraft",
-          severity: "danger",
-          read: false,
-          createdAt: serverTimestamp(),
-          metadata: {
-            accountId: acc.id,
-            accountName: acc.name,
-            balance: acc.balance,
-          },
-        });
-        hasWrites = true;
-        showBrowserNotification(title, message, docId);
-      }
     }
   }
 
-  // 2. DAILY FINANCIAL SUMMARY: One notification for today's transactions/income/expense
-  const todayTxs = transactions.filter((t) => {
-    const d = new Date(t.date);
-    return (
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate()
-    );
-  });
+  // 2. WEEKLY SUMMARY: Saturdays at 9:00 PM
+  if (isSaturday && now.getHours() >= 21) {
+    const dayOfWeek = now.getDay(); // 0 = Sun ... 6 = Sat
+    const weekStart = new Date(yyyy, now.getMonth(), now.getDate() - dayOfWeek);
+    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
 
-  if (todayTxs.length > 0) {
-    const todayExpense = todayTxs
+    const weekTxs = transactions.filter((t) => {
+      const d = new Date(t.date);
+      return d >= weekStart && d < weekEnd;
+    });
+
+    const earned = weekTxs
+      .filter((t) => t.type === "income" && !isInitialBalanceTx(t))
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const spent = weekTxs
       .filter((t) => t.type === "expense")
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    const todayIncome = todayTxs
-      .filter((t) => t.type === "income")
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    const txCount = todayTxs.length;
+    const netFlow = earned - spent;
+    const netSign = netFlow >= 0 ? "+" : "-";
+    const message = `Earned: ${currencySymbol}${earned.toFixed(2)}, Spent: ${currencySymbol}${spent.toFixed(2)}, Net flow: ${netSign}${currencySymbol}${Math.abs(netFlow).toFixed(2)}`;
 
-    const summaryDocId = `daily_summary_${todayStr}`;
+    const summaryDocId = `weekly_summary_${todayStr}`;
     const summaryDocRef = doc(db, "users", userId, "notifications", summaryDocId);
     const snap = await getDoc(summaryDocRef);
-
-    let summaryMsg = `Today: ${txCount} transaction${txCount > 1 ? "s" : ""}. `;
-    if (todayExpense > 0) {
-      summaryMsg += `Spent ${currencySymbol}${todayExpense.toFixed(2)}`;
-    } else {
-      summaryMsg += "No expenses yet";
-    }
-    if (todayIncome > 0) {
-      summaryMsg += ` · Earned +${currencySymbol}${todayIncome.toFixed(2)}`;
-    }
+    const scheduledAt = new Date(yyyy, now.getMonth(), now.getDate(), 21, 0, 0);
 
     if (!snap.exists()) {
-      const title = "Daily Financial Summary";
+      const title = "This Week Summary";
       batch.set(summaryDocRef, {
         title,
-        message: summaryMsg,
-        type: "daily_summary",
+        message,
+        type: "weekly_summary",
         severity: "info",
         read: false,
-        createdAt: serverTimestamp(),
+        createdAt: Timestamp.fromDate(scheduledAt),
         metadata: {
           date: todayStr,
-          txCount,
-          expense: todayExpense,
-          income: todayIncome,
+          txCount: weekTxs.length,
+          earned,
+          spent,
+          netFlow,
         },
       });
       hasWrites = true;
-      showBrowserNotification(title, summaryMsg, summaryDocId);
+      showBrowserNotification(title, message, summaryDocId);
     } else {
       const existingData = snap.data();
       const prevCount = existingData?.metadata?.txCount || 0;
-      if (prevCount !== txCount) {
+      if (prevCount !== weekTxs.length) {
         batch.update(summaryDocRef, {
-          message: summaryMsg,
-          "metadata.txCount": txCount,
-          "metadata.expense": todayExpense,
-          "metadata.income": todayIncome,
+          message,
+          "metadata.txCount": weekTxs.length,
+          "metadata.earned": earned,
+          "metadata.spent": spent,
+          "metadata.netFlow": netFlow,
         });
         hasWrites = true;
       }
-    }
-  }
-
-  // 3. HIGH EXPENSE NOTIFICATION (Single expense >= 10,000)
-  const sevenDaysAgo = new Date(Date.now() - 7 * 86400000);
-  const highExpenses = transactions
-    .filter(
-      (t) =>
-        t.type === "expense" &&
-        Number(t.amount) >= 10000 &&
-        new Date(t.date) > sevenDaysAgo
-    )
-    .slice(0, 5);
-
-  for (const tx of highExpenses) {
-    const docId = `high_exp_${tx.id}`;
-    const docRef = doc(db, "users", userId, "notifications", docId);
-    const snap = await getDoc(docRef);
-
-    if (!snap.exists()) {
-      const categoryOrDesc = tx.description || tx.category || "Expense";
-      const title = "High Expense Recorded";
-      const message = `A high expense of ${currencySymbol}${Number(tx.amount).toFixed(2)} was recorded for "${categoryOrDesc}".`;
-      batch.set(docRef, {
-        title,
-        message,
-        type: "high_expense",
-        severity: "warning",
-        read: false,
-        createdAt: Timestamp.fromDate(new Date(tx.date)),
-        metadata: {
-          transactionId: tx.id,
-          amount: tx.amount,
-          category: tx.category,
-        },
-      });
-      hasWrites = true;
     }
   }
 

@@ -12,31 +12,113 @@ import '../models/account_model.dart';
 import '../models/transaction_model.dart';
 import '../providers/budget_provider.dart';
 
+class WeeklySummaryStats {
+  final double earned;
+  final double spent;
+  final double netFlow;
+  final int txCount;
+
+  const WeeklySummaryStats({
+    required this.earned,
+    required this.spent,
+    required this.netFlow,
+    required this.txCount,
+  });
+
+  String formatMessage(String currencySymbol) {
+    final sign = netFlow >= 0 ? '+' : '-';
+    return 'Earned: $currencySymbol${earned.toStringAsFixed(2)}, '
+        'Spent: $currencySymbol${spent.toStringAsFixed(2)}, '
+        'Net flow: $sign$currencySymbol${netFlow.abs().toStringAsFixed(2)}';
+  }
+}
+
 class NotificationService {
   static final NotificationService instance = NotificationService._internal();
   factory NotificationService() => instance;
   NotificationService._internal();
 
   static const int daily7PmNotificationId = 70019;
+  static const int weeklySummaryNotificationId = 70021;
+  static const int weeklyLowBalanceNotificationId = 70022;
   static const int _maxCachedNotifications = 200;
 
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static const String openAddTransactionPayload = 'open_add_transaction';
+
+  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   final StreamController<String> _cacheChangeController =
+      StreamController<String>.broadcast();
+  final StreamController<String> _notificationTapController =
       StreamController<String>.broadcast();
   final Set<String> _recentlyShownIds = {};
 
   bool _isLocalInitialized = false;
   bool _isTimeZoneInitialized = false;
+  String? _pendingTapAction;
 
   /// Emits `userId` whenever the local notification cache changes (e.g. offline writes).
   Stream<String> get cacheChanges => _cacheChangeController.stream;
 
-  /// Returns true once if [id] already triggered a heads-up banner directly.
+  /// Emits notification tap action payloads (such as `'open_add_transaction'`).
+  Stream<String> get notificationTaps => _notificationTapController.stream;
+
+  /// Triggers an in-app action from a notification tap or stores it until UI is ready.
+  void triggerNotificationAction(String action) {
+    if (action.isEmpty) return;
+    if (_notificationTapController.hasListener &&
+        !_notificationTapController.isClosed) {
+      _notificationTapController.add(action);
+    } else {
+      _pendingTapAction = action;
+    }
+  }
+
+  /// Consumes a queued notification launch action (if any).
+  String? consumePendingTapAction() {
+    final action = _pendingTapAction;
+    _pendingTapAction = null;
+    return action;
+  }
+
+  /// Returns true once if [id] already triggered or was backfilled from schedule.
   bool consumeRecentlyShown(String id) => _recentlyShownIds.remove(id);
 
   String _cacheKey(String userId) => 'cached_notifs_$userId';
+
+  /// Computes Sunday-through-Saturday weekly totals matching `This Week Summary`.
+  static WeeklySummaryStats computeWeeklySummary(
+    List<TransactionModel> transactions, {
+    DateTime? now,
+  }) {
+    final ref = now ?? DateTime.now();
+    final daysSinceSunday = ref.weekday % 7;
+    final weekStart = DateTime(ref.year, ref.month, ref.day)
+        .subtract(Duration(days: daysSinceSunday));
+    final weekEnd = weekStart.add(const Duration(days: 7));
+
+    double earned = 0.0;
+    double spent = 0.0;
+    int txCount = 0;
+
+    for (final t in transactions) {
+      if (t.date.isBefore(weekStart) || !t.date.isBefore(weekEnd)) continue;
+      txCount++;
+      if (t.type == 'income' && !BudgetProvider.isInitialBalanceTx(t)) {
+        earned += t.amount;
+      } else if (t.type == 'expense') {
+        spent += t.amount;
+      }
+    }
+
+    return WeeklySummaryStats(
+      earned: earned,
+      spent: spent,
+      netFlow: earned - spent,
+      txCount: txCount,
+    );
+  }
 
   void _initLocalTimeZone() {
     if (_isTimeZoneInitialized) return;
@@ -80,6 +162,106 @@ class NotificationService {
     }
   }
 
+  DateTime _nextDailyTime(int hour, int minute) {
+    final now = DateTime.now();
+    var target = DateTime(now.year, now.month, now.day, hour, minute, 0);
+    if (!target.isAfter(now)) {
+      target = target.add(const Duration(days: 1));
+    }
+    return target;
+  }
+
+  DateTime _nextWeekdayTime(int weekday, int hour, int minute) {
+    final now = DateTime.now();
+    final daysAhead = (weekday - now.weekday + 7) % 7;
+    var target = DateTime(now.year, now.month, now.day, hour, minute, 0)
+        .add(Duration(days: daysAhead));
+    if (!target.isAfter(now)) {
+      target = target.add(const Duration(days: 7));
+    }
+    return target;
+  }
+
+  Future<void> _scheduleOfflineAlarm({
+    required int id,
+    required String channelId,
+    required String channelName,
+    required String channelDescription,
+    required String title,
+    required String body,
+    required DateTime localDateTime,
+    required DateTimeComponents matchComponent,
+    required String payload,
+  }) async {
+    try {
+      if (!_isLocalInitialized) {
+        await initLocalNotifications();
+        if (!_isLocalInitialized) return;
+      }
+      _initLocalTimeZone();
+
+      final scheduledTz = tz.TZDateTime.from(localDateTime, tz.local);
+
+      final androidDetails = AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.max,
+        priority: Priority.high,
+        enableVibration: true,
+        playSound: true,
+        showWhen: true,
+        icon: '@drawable/ic_notification',
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: const Color(0xFF6366F1),
+      );
+
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
+
+      final details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
+
+      try {
+        await _localNotifications.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          matchDateTimeComponents: matchComponent,
+          payload: payload,
+        );
+      } catch (_) {
+        await _localNotifications.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: matchComponent,
+          payload: payload,
+        );
+      }
+    } catch (_) {
+      // Safe fallback
+    }
+  }
+
+  void _handlePayloadTap(String? payload) {
+    if (payload == openAddTransactionPayload ||
+        payload == 'daily_7pm_reminder') {
+      triggerNotificationAction(openAddTransactionPayload);
+    }
+  }
+
   /// Initialize local notification channels, timezones, and daily 7 PM schedule.
   Future<void> initLocalNotifications() async {
     _initLocalTimeZone();
@@ -102,119 +284,141 @@ class NotificationService {
       await _localNotifications.initialize(
         settings: initSettings,
         onDidReceiveNotificationResponse: (response) {
-          // Reserved for notification tap navigation
+          _handlePayloadTap(response.payload);
         },
       );
+
+      final launchDetails =
+          await _localNotifications.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        _handlePayloadTap(launchDetails?.notificationResponse?.payload);
+      }
 
       final androidImplementation = _localNotifications
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
 
       if (androidImplementation != null) {
-        const alertsChannel = AndroidNotificationChannel(
-          'in_out_alerts',
-          'Financial Alerts & Security',
-          description:
-              'Low balance alerts, transaction updates, and security notifications',
-          importance: Importance.max,
-          enableVibration: true,
-          playSound: true,
-        );
-        await androidImplementation.createNotificationChannel(alertsChannel);
+        const channels = [
+          AndroidNotificationChannel(
+            'in_out_daily_reminder',
+            'Daily 7 PM CheckIn',
+            description:
+                'Daily 7:00 PM reminder to record income or expenses even offline',
+            importance: Importance.max,
+            enableVibration: true,
+            playSound: true,
+          ),
+          AndroidNotificationChannel(
+            'in_out_weekly_summary',
+            'Weekly Summary (Saturday 9 PM)',
+            description:
+                'Weekly financial summary delivered every Saturday at 9:00 PM',
+            importance: Importance.max,
+            enableVibration: true,
+            playSound: true,
+          ),
+          AndroidNotificationChannel(
+            'in_out_alerts',
+            'Weekly Low Balance Alerts',
+            description:
+                'Weekly Saturday 11:00 AM alert when an account balance is below ₹1,000',
+            importance: Importance.max,
+            enableVibration: true,
+            playSound: true,
+          ),
+        ];
 
-        const dailyChannel = AndroidNotificationChannel(
-          'in_out_daily_reminder',
-          'Daily 7 PM Financial Reminder',
-          description:
-              'Daily 7:00 PM check-in notification that works even offline',
-          importance: Importance.max,
-          enableVibration: true,
-          playSound: true,
-        );
-        await androidImplementation.createNotificationChannel(dailyChannel);
+        for (final channel in channels) {
+          await androidImplementation.createNotificationChannel(channel);
+        }
       }
 
       _isLocalInitialized = true;
       await scheduleDaily7PmNotification();
     } catch (_) {
-      // Safe fallback in environments without notification channels (e.g. tests)
+      // Safe fallback in test / unsupported environments
     }
   }
 
-  /// Schedules a repeating daily notification at sharply 7:00 PM local time.
-  /// Runs natively via Android AlarmManager so it fires even offline and closed.
+  /// Schedules the daily 7:00 PM offline check-in prompt (`Daily CheckIn`).
   Future<void> scheduleDaily7PmNotification() async {
-    try {
-      if (!_isLocalInitialized) {
-        await initLocalNotifications();
-        if (!_isLocalInitialized) return;
-      }
-      _initLocalTimeZone();
+    await _scheduleOfflineAlarm(
+      id: daily7PmNotificationId,
+      channelId: 'in_out_daily_reminder',
+      channelName: 'Daily 7 PM CheckIn',
+      channelDescription:
+          'Daily 7:00 PM reminder to record income or expenses even offline',
+      title: 'Daily CheckIn',
+      body: 'Did you spend or earn today? Tap to record',
+      localDateTime: _nextDailyTime(19, 0),
+      matchComponent: DateTimeComponents.time,
+      payload: openAddTransactionPayload,
+    );
+  }
 
-      final now = DateTime.now();
-      var next7PmLocal = DateTime(now.year, now.month, now.day, 19, 0, 0);
-      if (!next7PmLocal.isAfter(now)) {
-        next7PmLocal = next7PmLocal.add(const Duration(days: 1));
-      }
-      final scheduledTz = tz.TZDateTime.from(next7PmLocal, tz.local);
+  /// Schedules/updates Saturday 9:00 PM weekly financial summary offline alarm.
+  Future<void> scheduleWeeklySummaryNotification({
+    required List<TransactionModel> transactions,
+    String currencySymbol = '₹',
+  }) async {
+    final stats = computeWeeklySummary(transactions);
+    await _scheduleOfflineAlarm(
+      id: weeklySummaryNotificationId,
+      channelId: 'in_out_weekly_summary',
+      channelName: 'Weekly Summary (Saturday 9 PM)',
+      channelDescription:
+          'Weekly financial summary delivered every Saturday at 9:00 PM',
+      title: 'This Week Summary',
+      body: stats.formatMessage(currencySymbol),
+      localDateTime: _nextWeekdayTime(DateTime.saturday, 21, 0),
+      matchComponent: DateTimeComponents.dayOfWeekAndTime,
+      payload: 'weekly_summary',
+    );
+  }
 
-      const androidDetails = AndroidNotificationDetails(
-        'in_out_daily_reminder',
-        'Daily 7 PM Financial Reminder',
-        channelDescription:
-            'Daily 7:00 PM check-in notification that works even offline',
-        importance: Importance.max,
-        priority: Priority.high,
-        enableVibration: true,
-        playSound: true,
-        showWhen: true,
-        icon: '@drawable/ic_notification',
-        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-        color: Color(0xFF6366F1),
-      );
-
-      const iosDetails = DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: true,
-      );
-
-      const details = NotificationDetails(
-        android: androidDetails,
-        iOS: iosDetails,
-      );
-
-      const title = 'Daily Check-In · 7:00 PM';
-      const body =
-          'Review your daily budget and log today\'s income or expenses in IN & OUT.';
-
+  /// Schedules/cancels Saturday 11:00 AM weekly low balance (< ₹1,000) offline alarm.
+  Future<void> scheduleWeeklyLowBalanceNotification({
+    required List<AccountModel> accounts,
+    String currencySymbol = '₹',
+  }) async {
+    final lowAccounts = accounts.where((a) => a.balance < 1000).toList();
+    if (lowAccounts.isEmpty) {
       try {
-        await _localNotifications.zonedSchedule(
-          id: daily7PmNotificationId,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.time,
-          payload: 'daily_7pm_reminder',
-        );
-      } catch (_) {
-        // Fallback if device policy temporarily revokes exact alarms
-        await _localNotifications.zonedSchedule(
-          id: daily7PmNotificationId,
-          title: title,
-          body: body,
-          scheduledDate: scheduledTz,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.time,
-          payload: 'daily_7pm_reminder',
-        );
-      }
-    } catch (_) {
-      // Safe fallback
+        if (_isLocalInitialized) {
+          await _localNotifications.cancel(id: weeklyLowBalanceNotificationId);
+        }
+      } catch (_) {}
+      return;
     }
+
+    final body = _formatLowBalanceMessage(lowAccounts, currencySymbol);
+    await _scheduleOfflineAlarm(
+      id: weeklyLowBalanceNotificationId,
+      channelId: 'in_out_alerts',
+      channelName: 'Weekly Low Balance Alerts',
+      channelDescription:
+          'Weekly Saturday 11:00 AM alert when an account balance is below ₹1,000',
+      title: 'Low Balance Alert',
+      body: body,
+      localDateTime: _nextWeekdayTime(DateTime.saturday, 11, 0),
+      matchComponent: DateTimeComponents.dayOfWeekAndTime,
+      payload: 'weekly_low_balance',
+    );
+  }
+
+  String _formatLowBalanceMessage(
+    List<AccountModel> lowAccounts,
+    String currencySymbol,
+  ) {
+    if (lowAccounts.length == 1) {
+      final acc = lowAccounts.first;
+      return '${acc.name} balance is $currencySymbol${acc.balance.toStringAsFixed(2)}, below $currencySymbol 1,000.';
+    }
+    final list = lowAccounts
+        .map((a) => '${a.name} ($currencySymbol${a.balance.toStringAsFixed(2)})')
+        .join(', ');
+    return '${lowAccounts.length} accounts below $currencySymbol 1,000: $list.';
   }
 
   /// Explicitly prompt user for Android 13+ / iOS permissions and re-arm daily alarm.
@@ -272,9 +476,9 @@ class NotificationService {
 
       const androidDetails = AndroidNotificationDetails(
         'in_out_alerts',
-        'Financial Alerts & Security',
+        'Weekly Low Balance Alerts',
         channelDescription:
-            'Low balance alerts, transaction updates, and security notifications',
+            'Weekly Saturday 11:00 AM alert when an account balance is below ₹1,000',
         importance: Importance.max,
         priority: Priority.high,
         enableVibration: true,
@@ -376,7 +580,6 @@ class NotificationService {
       for (final item in remoteItems) item.id: item,
     };
 
-    // Preserve any locally created items not yet synced up to Firestore
     for (final cached in cachedItems) {
       if (!byId.containsKey(cached.id) &&
           (cached.metadata?['pendingSync'] == true ||
@@ -425,74 +628,8 @@ class NotificationService {
             .toList());
   }
 
-  /// Persist a transaction notification (Income / Expense / Transfer) both
-  /// locally and in Firestore so it stays visible in notification history.
-  Future<void> recordTransactionNotification({
-    required String userId,
-    required String title,
-    required String message,
-    required String txType,
-    required double amount,
-    required String category,
-  }) async {
-    if (userId.isEmpty) return;
-
-    final now = DateTime.now();
-    final docId = 'tx_${now.microsecondsSinceEpoch}';
-    final severity = txType == 'income'
-        ? 'success'
-        : (txType == 'expense' ? 'warning' : 'info');
-
-    _recentlyShownIds.add(docId);
-
-    final model = NotificationModel(
-      id: docId,
-      title: title,
-      message: message,
-      type: txType,
-      severity: severity,
-      read: false,
-      createdAt: now,
-      metadata: {
-        'amount': amount,
-        'category': category,
-        'txType': txType,
-        'pendingSync': true,
-      },
-    );
-
-    await _upsertLocalCache(userId, model);
-
-    // Fire native heads-up banner immediately
-    await showSystemNotification(
-      title: title,
-      body: message,
-      id: docId.hashCode.abs().remainder(100000),
-    );
-
-    // Queue Firestore write without blocking if offline
-    final payload = {
-      'title': title,
-      'message': message,
-      'type': txType,
-      'severity': severity,
-      'read': false,
-      'createdAt': Timestamp.fromDate(now),
-      'metadata': {
-        'amount': amount,
-        'category': category,
-        'txType': txType,
-      },
-    };
-    try {
-      unawaited(_userNotificationsRef(userId).doc(docId).set(payload));
-    } catch (_) {
-      // Offline persistence / retry handled via local cache
-    }
-  }
-
   /// Records today's 7:00 PM check-in into the in-app notification sheet once
-  /// 7:00 PM has arrived so missed/dismissed tray reminders still stay in history.
+  /// 7:00 PM has arrived so tapping it inside history also opens Add Transaction.
   Future<void> syncDaily7PmHistoryIfDue(String userId) async {
     if (userId.isEmpty) return;
 
@@ -508,9 +645,8 @@ class NotificationService {
     if (await _docExistsFast(docRef)) return;
 
     final scheduledAt = DateTime(now.year, now.month, now.day, 19, 0, 0);
-    const title = 'Daily Check-In · 7:00 PM';
-    const message =
-        'Review your daily budget and log today\'s income or expenses in IN & OUT.';
+    const title = 'Daily CheckIn';
+    const message = 'Did you spend or earn today? Tap to record';
 
     _recentlyShownIds.add(docId);
     final model = NotificationModel(
@@ -521,7 +657,11 @@ class NotificationService {
       severity: 'info',
       read: false,
       createdAt: scheduledAt,
-      metadata: {'date': todayStr, 'pendingSync': true},
+      metadata: {
+        'date': todayStr,
+        'action': openAddTransactionPayload,
+        'pendingSync': true,
+      },
     );
     await _upsertLocalCache(userId, model);
 
@@ -533,7 +673,10 @@ class NotificationService {
         'severity': 'info',
         'read': false,
         'createdAt': Timestamp.fromDate(scheduledAt),
-        'metadata': {'date': todayStr},
+        'metadata': {
+          'date': todayStr,
+          'action': openAddTransactionPayload,
+        },
       }));
     } catch (_) {
       // Safe offline fallback
@@ -557,9 +700,7 @@ class NotificationService {
             .doc(notificationId)
             .update({'read': true}),
       );
-    } catch (_) {
-      // Silent error
-    }
+    } catch (_) {}
   }
 
   /// Mark all notifications as read (offline + Firestore)
@@ -582,9 +723,7 @@ class NotificationService {
         batch.update(doc.reference, {'read': true});
       }
       unawaited(batch.commit());
-    } catch (_) {
-      // Silent error
-    }
+    } catch (_) {}
   }
 
   /// Delete a single notification (offline + Firestore)
@@ -598,9 +737,7 @@ class NotificationService {
 
     try {
       unawaited(_userNotificationsRef(userId).doc(notificationId).delete());
-    } catch (_) {
-      // Silent error
-    }
+    } catch (_) {}
   }
 
   /// Clear all notifications for user (offline + Firestore)
@@ -620,12 +757,11 @@ class NotificationService {
         batch.delete(doc.reference);
       }
       unawaited(batch.commit());
-    } catch (_) {
-      // Silent error
-    }
+    } catch (_) {}
   }
 
-  /// Evaluate accounts and transactions and create system / security notifications
+  /// Synchronizes offline schedules (Daily 7 PM CheckIn, Saturday 11 AM Low Balance,
+  /// Saturday 9 PM Weekly Summary) and writes due weekly notifications to history.
   Future<void> evaluateAndSyncNotifications({
     required String userId,
     required List<AccountModel> accounts,
@@ -636,148 +772,98 @@ class NotificationService {
 
     await syncDaily7PmHistoryIfDue(userId);
 
+    // Keep offline local schedules synchronized with latest account/transaction totals
+    await scheduleWeeklyLowBalanceNotification(
+      accounts: accounts,
+      currencySymbol: currencySymbol,
+    );
+    await scheduleWeeklySummaryNotification(
+      transactions: transactions,
+      currencySymbol: currencySymbol,
+    );
+
     final now = DateTime.now();
-    final todayStr = DateFormat('yyyy-MM-dd').format(now);
+    final satStr = DateFormat('yyyy-MM-dd').format(now);
+    final cached = await loadCachedNotifications(userId);
     final batch = _firestore.batch();
     bool hasWrites = false;
-    final cached = await loadCachedNotifications(userId);
 
-    // 1. SECURITY ALERT: Low balance in bank/wallet accounts (< 1k) or overdrawn
-    Future<void> queueAlertIfNew({
-      required String docId,
-      required String title,
-      required String message,
-      required String type,
-      required String severity,
-      required int notifId,
-      required Map<String, dynamic> metadata,
-    }) async {
-      final docRef = _userNotificationsRef(userId).doc(docId);
-      if (cached.any((n) => n.id == docId) || await _docExistsFast(docRef)) {
-        return;
-      }
+    // 1. WEEKLY LOW BALANCE (< ₹1,000): Saturdays at 11:00 AM
+    if (now.weekday == DateTime.saturday && now.hour >= 11) {
+      final lowAccounts = accounts.where((a) => a.balance < 1000).toList();
+      if (lowAccounts.isNotEmpty) {
+        final docId = 'weekly_low_bal_$satStr';
+        final docRef = _userNotificationsRef(userId).doc(docId);
+        if (!cached.any((n) => n.id == docId) && !(await _docExistsFast(docRef))) {
+          const title = 'Low Balance Alert';
+          final message = _formatLowBalanceMessage(lowAccounts, currencySymbol);
+          final scheduledAt = DateTime(now.year, now.month, now.day, 11, 0, 0);
 
-      final createdAt = DateTime.now();
-      batch.set(docRef, {
-        'title': title,
-        'message': message,
-        'type': type,
-        'severity': severity,
-        'read': false,
-        'createdAt': Timestamp.fromDate(createdAt),
-        'metadata': metadata,
-      });
-      hasWrites = true;
-      _recentlyShownIds.add(docId);
+          batch.set(docRef, {
+            'title': title,
+            'message': message,
+            'type': 'weekly_low_balance',
+            'severity': 'warning',
+            'read': false,
+            'createdAt': Timestamp.fromDate(scheduledAt),
+            'metadata': {
+              'date': satStr,
+              'accountCount': lowAccounts.length,
+              'threshold': 1000,
+            },
+          });
+          hasWrites = true;
+          _recentlyShownIds.add(docId);
 
-      await _upsertLocalCache(
-        userId,
-        NotificationModel(
-          id: docId,
-          title: title,
-          message: message,
-          type: type,
-          severity: severity,
-          createdAt: createdAt,
-          metadata: {...metadata, 'pendingSync': true},
-        ),
-      );
-
-      await showSystemNotification(
-        title: title,
-        body: message,
-        id: notifId,
-      );
-    }
-
-    for (final acc in accounts) {
-      final isBankOrWallet = acc.type == 'bank' || acc.type == 'wallet';
-      if (isBankOrWallet && acc.balance < 1000 && acc.balance >= 0) {
-        await queueAlertIfNew(
-          docId: 'low_bal_${acc.id}_$todayStr',
-          title: 'Security Alert: Low Bank Balance',
-          message:
-              'Account "${acc.name}" balance has dropped to $currencySymbol${acc.balance.toStringAsFixed(2)}, which is below the safe threshold of $currencySymbol 1,000.',
-          type: 'security_low_balance',
-          severity: 'warning',
-          notifId: acc.id.hashCode.abs().remainder(100000),
-          metadata: {
-            'accountId': acc.id,
-            'accountName': acc.name,
-            'balance': acc.balance,
-            'threshold': 1000,
-          },
-        );
-      } else if (acc.balance < 0) {
-        await queueAlertIfNew(
-          docId: 'overdrawn_${acc.id}_$todayStr',
-          title: 'Critical: Overdrawn Account',
-          message:
-              'Account "${acc.name}" has an overdraft balance of -$currencySymbol${acc.balance.abs().toStringAsFixed(2)}. Immediate action required.',
-          type: 'overdraft',
-          severity: 'danger',
-          notifId: acc.id.hashCode.abs().remainder(100000),
-          metadata: {
-            'accountId': acc.id,
-            'accountName': acc.name,
-            'balance': acc.balance,
-          },
-        );
+          await _upsertLocalCache(
+            userId,
+            NotificationModel(
+              id: docId,
+              title: title,
+              message: message,
+              type: 'weekly_low_balance',
+              severity: 'warning',
+              createdAt: scheduledAt,
+              metadata: {
+                'date': satStr,
+                'accountCount': lowAccounts.length,
+                'threshold': 1000,
+                'pendingSync': true,
+              },
+            ),
+          );
+        }
       }
     }
 
-    // 2. DAILY FINANCIAL SUMMARY
-    final todayTxs = transactions.where((t) {
-      return t.date.year == now.year &&
-          t.date.month == now.month &&
-          t.date.day == now.day;
-    }).toList();
-
-    if (todayTxs.isNotEmpty) {
-      final todayExpense = todayTxs
-          .where((t) => t.type == 'expense')
-          .fold(0.0, (acc, t) => acc + t.amount);
-      final todayIncome = todayTxs
-          .where((t) =>
-              t.type == 'income' && !BudgetProvider.isInitialBalanceTx(t))
-          .fold(0.0, (acc, t) => acc + t.amount);
-      final txCount = todayTxs.length;
-
-      final summaryDocId = 'daily_summary_$todayStr';
+    // 2. WEEKLY SUMMARY: Saturdays at 9:00 PM
+    if (now.weekday == DateTime.saturday && now.hour >= 21) {
+      final stats = computeWeeklySummary(transactions, now: now);
+      final summaryDocId = 'weekly_summary_$satStr';
       final summaryDocRef = _userNotificationsRef(userId).doc(summaryDocId);
+      const title = 'This Week Summary';
+      final message = stats.formatMessage(currencySymbol);
+      final scheduledAt = DateTime(now.year, now.month, now.day, 21, 0, 0);
 
-      final summaryMsg = StringBuffer();
-      summaryMsg.write('Today: $txCount transaction${txCount > 1 ? 's' : ''}. ');
-      if (todayExpense > 0) {
-        summaryMsg
-            .write('Spent $currencySymbol${todayExpense.toStringAsFixed(2)}');
-      } else {
-        summaryMsg.write('No expenses yet');
-      }
-      if (todayIncome > 0) {
-        summaryMsg.write(
-            ' · Earned +$currencySymbol${todayIncome.toStringAsFixed(2)}');
-      }
+      final existingCached =
+          cached.where((n) => n.id == summaryDocId).firstOrNull;
+      final exists =
+          existingCached != null || await _docExistsFast(summaryDocRef);
 
-      const title = 'Daily Financial Summary';
-      final message = summaryMsg.toString();
-
-      final exists = cached.any((n) => n.id == summaryDocId) ||
-          await _docExistsFast(summaryDocRef);
       if (!exists) {
-        final createdAt = DateTime.now();
         batch.set(summaryDocRef, {
           'title': title,
           'message': message,
-          'type': 'daily_summary',
+          'type': 'weekly_summary',
           'severity': 'info',
           'read': false,
-          'createdAt': Timestamp.fromDate(createdAt),
+          'createdAt': Timestamp.fromDate(scheduledAt),
           'metadata': {
-            'date': todayStr,
-            'txCount': txCount,
-            'expense': todayExpense,
-            'income': todayIncome,
+            'date': satStr,
+            'txCount': stats.txCount,
+            'earned': stats.earned,
+            'spent': stats.spent,
+            'netFlow': stats.netFlow,
           },
         });
         hasWrites = true;
@@ -789,110 +875,41 @@ class NotificationService {
             id: summaryDocId,
             title: title,
             message: message,
-            type: 'daily_summary',
+            type: 'weekly_summary',
             severity: 'info',
-            createdAt: createdAt,
+            createdAt: scheduledAt,
             metadata: {
-              'date': todayStr,
-              'txCount': txCount,
-              'expense': todayExpense,
-              'income': todayIncome,
+              'date': satStr,
+              'txCount': stats.txCount,
+              'earned': stats.earned,
+              'spent': stats.spent,
+              'netFlow': stats.netFlow,
               'pendingSync': true,
             },
           ),
         );
-
-        await showSystemNotification(
-          title: title,
-          body: message,
-          id: 99999,
-        );
-      } else {
-        final existingCached =
-            cached.where((n) => n.id == summaryDocId).firstOrNull;
-        final prevCount = existingCached?.metadata?['txCount'] ?? 0;
-        if (prevCount != txCount) {
-          batch.update(summaryDocRef, {
-            'message': message,
-            'metadata.txCount': txCount,
-            'metadata.expense': todayExpense,
-            'metadata.income': todayIncome,
-          });
-          hasWrites = true;
-          if (existingCached != null) {
-            await _upsertLocalCache(
-              userId,
-              existingCached.copyWith(
-                message: message,
-                metadata: {
-                  ...?existingCached.metadata,
-                  'txCount': txCount,
-                  'expense': todayExpense,
-                  'income': todayIncome,
-                },
-              ),
-            );
-          }
-        }
-      }
-    }
-
-    // 3. HIGH EXPENSE NOTIFICATION (Single expense >= 10,000)
-    final recentHighExpenses = transactions
-        .where((t) =>
-            t.type == 'expense' &&
-            t.amount >= 10000 &&
-            t.date.isAfter(now.subtract(const Duration(days: 7))))
-        .take(5);
-
-    for (final tx in recentHighExpenses) {
-      final docId = 'high_exp_${tx.id}';
-      final docRef = _userNotificationsRef(userId).doc(docId);
-      if (!cached.any((n) => n.id == docId) && !(await _docExistsFast(docRef))) {
-        final categoryOrDesc =
-            tx.description.isNotEmpty ? tx.description : tx.category;
-        const title = 'High Expense Recorded';
-        final message =
-            'A high expense of $currencySymbol${tx.amount.toStringAsFixed(2)} was recorded for "$categoryOrDesc".';
-
-        batch.set(docRef, {
-          'title': title,
+      } else if (existingCached != null &&
+          existingCached.metadata?['txCount'] != stats.txCount) {
+        batch.update(summaryDocRef, {
           'message': message,
-          'type': 'high_expense',
-          'severity': 'warning',
-          'read': false,
-          'createdAt': Timestamp.fromDate(tx.date),
-          'metadata': {
-            'transactionId': tx.id,
-            'amount': tx.amount,
-            'category': tx.category,
-          },
+          'metadata.txCount': stats.txCount,
+          'metadata.earned': stats.earned,
+          'metadata.spent': stats.spent,
+          'metadata.netFlow': stats.netFlow,
         });
         hasWrites = true;
-        _recentlyShownIds.add(docId);
-
         await _upsertLocalCache(
           userId,
-          NotificationModel(
-            id: docId,
-            title: title,
+          existingCached.copyWith(
             message: message,
-            type: 'high_expense',
-            severity: 'warning',
-            createdAt: tx.date,
             metadata: {
-              'transactionId': tx.id,
-              'amount': tx.amount,
-              'category': tx.category,
-              'pendingSync': true,
+              ...?existingCached.metadata,
+              'txCount': stats.txCount,
+              'earned': stats.earned,
+              'spent': stats.spent,
+              'netFlow': stats.netFlow,
             },
           ),
-        );
-
-        await showSystemNotification(
-          title: title,
-          body: message,
-          id: tx.id.hashCode.abs().remainder(100000),
         );
       }
     }
@@ -900,9 +917,7 @@ class NotificationService {
     if (hasWrites) {
       try {
         unawaited(batch.commit());
-      } catch (_) {
-        // Resilient fail-soft
-      }
+      } catch (_) {}
     }
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/account_model.dart';
 import '../../providers/auth_provider.dart';
@@ -10,37 +9,12 @@ import '../../providers/theme_provider.dart';
 import '../../widgets/account_detail_sheet.dart';
 import '../../widgets/add_account_sheet.dart';
 import '../../widgets/edit_account_sheet.dart';
+import '../../widgets/edit_profile_sheet.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/circular_theme_explosion.dart';
 
-class AccountsScreen extends StatefulWidget {
+class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
-
-  @override
-  State<AccountsScreen> createState() => _AccountsScreenState();
-}
-
-class _AccountsScreenState extends State<AccountsScreen> {
-  bool _isEditingProfile = false;
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  String _selectedCurrency = 'INR';
-
-  @override
-  void initState() {
-    super.initState();
-    final profile = context.read<AuthProvider>().userProfile;
-    _nameController = TextEditingController(text: profile?.displayName ?? '');
-    _phoneController = TextEditingController(text: profile?.phone ?? '');
-    _selectedCurrency = profile?.currency ?? 'INR';
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    super.dispose();
-  }
 
   void _showAccountDetail(BuildContext context, AccountModel account) {
     final budget = context.read<BudgetProvider>();
@@ -114,54 +88,37 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Future<void> _saveProfile() async {
-    final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
-
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Display name is required'),
-          backgroundColor: AppColors.expenseRed,
-        ),
-      );
-      return;
-    }
-
-    if (phone.isNotEmpty && !phone.startsWith('+')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Phone must include country code (e.g. +91...)'),
-          backgroundColor: AppColors.expenseRed,
-        ),
-      );
-      return;
-    }
-
-    final auth = context.read<AuthProvider>();
-    final ok = await auth.updateProfile(
-      displayName: name,
-      currency: _selectedCurrency,
-      phone: phone,
+  void _showEditProfilePopup(BuildContext context, AuthProvider auth) {
+    final profile = auth.userProfile;
+    EditProfileSheet.show(
+      context: context,
+      initialDisplayName: profile?.displayName ?? '',
+      email: profile?.email ?? auth.currentUser?.email ?? '',
+      initialPhone: profile?.phone ?? '',
+      initialCurrency: profile?.currency ?? 'INR',
+      onSave: ({
+        required displayName,
+        required phone,
+        required currency,
+      }) async {
+        final ok = await auth.updateProfile(
+          displayName: displayName,
+          currency: currency,
+          phone: phone,
+        );
+        if (!ok) {
+          throw Exception(auth.errorMessage ?? 'Failed to update profile');
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: AppColors.incomeGreen,
+            ),
+          );
+        }
+      },
     );
-
-    if (!mounted) return;
-    if (ok) {
-      setState(() => _isEditingProfile = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
-          backgroundColor: AppColors.incomeGreen,
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Failed to update profile'),
-          backgroundColor: AppColors.expenseRed,
-        ),
-      );
-    }
   }
 
   void _confirmLogout(BuildContext context) {
@@ -177,7 +134,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           await context.read<AuthProvider>().signOut();
           if (!context.mounted) return;
           Navigator.of(context, rootNavigator: true)
-              .pushReplacementNamed('/login');
+              .pushNamedAndRemoveUntil('/auth', (_) => false);
         },
       ),
     );
@@ -244,27 +201,30 @@ class _AccountsScreenState extends State<AccountsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Your Accounts',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: textPrimaryColor,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Your Accounts',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimaryColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Tap any account to view balance trend graph & activity',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: textSecondaryColor,
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tap any account to view balance trend graph & activity',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: textSecondaryColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 12),
                 InkWell(
                   onTap: () => _showAddAccount(context),
                   borderRadius: BorderRadius.circular(12),
@@ -490,114 +450,68 @@ class _AccountsScreenState extends State<AccountsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Profile Settings',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: textPrimaryColor,
-                ),
-              ),
-              if (!_isEditingProfile)
-                TextButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _isEditingProfile = true;
-                      _nameController.text = profile?.displayName ?? '';
-                      _phoneController.text = profile?.phone ?? '';
-                      _selectedCurrency = profile?.currency ?? 'INR';
-                    });
-                  },
-                  icon: const Icon(Icons.edit_outlined, size: 16, color: AppColors.primaryIndigo),
-                  label: const Text(
-                    'Edit Profile',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryIndigo,
-                    ),
+              Expanded(
+                child: Text(
+                  'Profile Settings',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimaryColor,
                   ),
                 ),
+              ),
+              TextButton.icon(
+                onPressed: () => _showEditProfilePopup(context, auth),
+                icon: const Icon(Icons.edit_outlined, size: 16, color: AppColors.primaryIndigo),
+                label: const Text(
+                  'Edit Profile',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryIndigo,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
 
-          if (_isEditingProfile) ...[
-            // Edit form
-            TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: 'Full Name',
-                prefixIcon: const Icon(Icons.person_outline, size: 20),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Phone Number',
-                hintText: '+919876543210',
-                prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                border: Border.all(color: cardBorder),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _selectedCurrency,
-                  items: AppConstants.currencyOptions.map((c) {
-                    return DropdownMenuItem(
-                      value: c['code'],
-                      child: Text('${c['label']} (${c['symbol']})'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedCurrency = val);
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _saveProfile,
-                    icon: const Icon(Icons.check, size: 16),
-                    label: const Text('Save Changes'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.incomeGreen,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () => setState(() => _isEditingProfile = false),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-                ),
-              ],
-            ),
-          ] else ...[
-            // View Profile details
-            _profileDetailRow(Icons.person_outline, 'Display Name', profile?.displayName ?? 'Not set', textPrimaryColor, textSecondaryColor),
-            const Divider(height: 20),
-            _profileDetailRow(Icons.email_outlined, 'Email', profile?.email ?? auth.currentUser?.email ?? '', textPrimaryColor, textSecondaryColor),
-            const Divider(height: 20),
-            _profileDetailRow(Icons.phone_outlined, 'Phone', profile?.phone ?? 'Not set', textPrimaryColor, textSecondaryColor),
-            const Divider(height: 20),
-            _profileDetailRow(Icons.monetization_on_outlined, 'Preferred Currency', '${profile?.currency ?? "INR"} (${auth.currencySymbol})', textPrimaryColor, textSecondaryColor),
-          ],
+          // View Profile details (editing opens in EditProfileSheet popup)
+          _profileDetailRow(
+            Icons.person_outline,
+            'Display Name',
+            (profile?.displayName.isNotEmpty == true) ? profile!.displayName : 'Not set',
+            textPrimaryColor,
+            textSecondaryColor,
+          ),
+          const Divider(height: 20),
+          _profileDetailRow(
+            Icons.email_outlined,
+            'Email',
+            (profile?.email.isNotEmpty == true)
+                ? profile!.email
+                : (auth.currentUser?.email ?? ''),
+            textPrimaryColor,
+            textSecondaryColor,
+          ),
+          const Divider(height: 20),
+          _profileDetailRow(
+            Icons.phone_outlined,
+            'Phone',
+            (profile?.phone.isNotEmpty == true) ? profile!.phone : 'Not set',
+            textPrimaryColor,
+            textSecondaryColor,
+          ),
+          const Divider(height: 20),
+          _profileDetailRow(
+            Icons.monetization_on_outlined,
+            'Preferred Currency',
+            '${profile?.currency ?? "INR"} (${auth.currencySymbol})',
+            textPrimaryColor,
+            textSecondaryColor,
+          ),
         ],
       ),
     );
@@ -608,12 +522,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
       children: [
         Icon(icon, size: 18, color: textSecondaryColor),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 11, color: textSecondaryColor, fontWeight: FontWeight.w500)),
-            Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimaryColor)),
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: TextStyle(fontSize: 11, color: textSecondaryColor, fontWeight: FontWeight.w500)),
+              Text(
+                value,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimaryColor),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -658,25 +579,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 child: const Icon(Icons.palette_outlined, size: 20, color: AppColors.primaryIndigo),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Appearance & Theme',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: textPrimaryColor,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Appearance & Theme',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimaryColor,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Choose Light, Dark, or System mode',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: textSecondaryColor,
+                    Text(
+                      'Choose Light, Dark, or System mode',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: textSecondaryColor,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

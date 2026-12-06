@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/notification_provider.dart';
+import '../services/notification_service.dart';
 import '../core/constants/app_colors.dart';
 import 'confirm_dialog.dart';
 
 class NotificationSheet extends StatelessWidget {
   const NotificationSheet({super.key});
 
+  static bool _isOpen = false;
+
   static Future<void> show(BuildContext context) {
+    if (_isOpen) return Future.value();
+    _isOpen = true;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return showModalBottomSheet(
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
@@ -25,7 +31,9 @@ class NotificationSheet extends StatelessWidget {
         ),
         child: const NotificationSheet(),
       ),
-    );
+    ).whenComplete(() {
+      _isOpen = false;
+    });
   }
 
   String _formatTime(DateTime date) {
@@ -41,10 +49,12 @@ class NotificationSheet extends StatelessWidget {
   IconData _getIconForType(String type) {
     switch (type) {
       case 'security_low_balance':
+      case 'weekly_low_balance':
         return Icons.security_rounded;
       case 'overdraft':
         return Icons.warning_amber_rounded;
       case 'daily_summary':
+      case 'weekly_summary':
         return Icons.insert_chart_outlined_rounded;
       case 'high_expense':
       case 'expense':
@@ -274,6 +284,16 @@ class NotificationSheet extends StatelessWidget {
                             onTap: () {
                               if (!notif.read) {
                                 notifProv.markAsRead(notif.id);
+                              }
+                              final isQuickAddPrompt = notif.type == 'daily_7pm' ||
+                                  notif.metadata?['action'] ==
+                                      NotificationService.openAddTransactionPayload;
+                              if (isQuickAddPrompt) {
+                                Navigator.of(context).pop();
+                                NotificationService.instance
+                                    .triggerNotificationAction(
+                                  NotificationService.openAddTransactionPayload,
+                                );
                               }
                             },
                             borderRadius: BorderRadius.circular(14),

@@ -101,6 +101,7 @@ class _TransferSheetState extends State<TransferSheet> {
       return;
     }
 
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _isLoading = true);
     try {
       await widget.onSave(
@@ -113,6 +114,13 @@ class _TransferSheetState extends State<TransferSheet> {
         description: _descriptionController.text.trim(),
       );
       if (mounted) Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Transfer completed'),
+          backgroundColor: AppColors.primaryIndigo,
+          duration: Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');

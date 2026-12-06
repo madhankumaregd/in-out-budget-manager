@@ -53,7 +53,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final profile = auth.userProfile;
 
     if (user == null) {
-      Navigator.pushReplacementNamed(context, '/login');
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
       return;
     }
 
@@ -64,7 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } else if (profile.displayName.isEmpty) {
       setState(() => _step = 3);
     } else {
-      Navigator.pushReplacementNamed(context, '/dashboard');
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
     }
   }
 
@@ -160,7 +160,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           backgroundColor: AppColors.incomeGreen,
         ),
       );
-      Navigator.pushReplacementNamed(context, '/dashboard');
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -174,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _logout() async {
     await context.read<AuthProvider>().signOut();
     if (!mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
+    Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
   }
 
   @override

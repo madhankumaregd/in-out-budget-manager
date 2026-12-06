@@ -7,7 +7,7 @@ import 'rate_limiter_service.dart';
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // ─── USER PROFILE (REAL-TIME STREAM) ───
+  // ─── USER PROFILE (REAL-TIME STREAM & SERVER CHECK) ───
   Stream<UserProfileModel?> getUserProfileStream(String userId) {
     if (userId.isEmpty) return Stream.value(null);
     return _firestore
@@ -15,6 +15,26 @@ class FirestoreService {
         .doc(userId)
         .snapshots()
         .map((doc) => doc.exists ? UserProfileModel.fromFirestore(doc) : null);
+  }
+
+  /// Fetches the authoritative user profile from Firestore server so stale
+  /// offline cache snapshots cannot keep a reactivated account locked out.
+  Future<UserProfileModel?> getUserProfileFromServer(String userId) async {
+    if (userId.isEmpty) return null;
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(userId)
+          .get(const GetOptions(source: Source.server));
+      return doc.exists ? UserProfileModel.fromFirestore(doc) : null;
+    } on FirebaseException catch (e) {
+      if (e.code == 'unavailable') {
+        final fallback =
+            await _firestore.collection('users').doc(userId).get();
+        return fallback.exists ? UserProfileModel.fromFirestore(fallback) : null;
+      }
+      rethrow;
+    }
   }
 
   Future<void> updateUserProfile(String userId, Map<String, dynamic> data) async {

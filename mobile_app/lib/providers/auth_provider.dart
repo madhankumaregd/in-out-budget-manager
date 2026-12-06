@@ -19,13 +19,16 @@ class AuthProvider extends ChangeNotifier {
   StreamSubscription<DocumentSnapshot>? _adminConfigSub;
   List<String> _authorizedAdmins = [AppConstants.defaultPrimaryAdmin.toLowerCase()];
 
-  bool _isLoading = true;
+  bool _isBootstrapping = true;
+  bool _isLoading = false;
+  bool _authOperationInProgress = false;
   String? _errorMessage;
   bool _accountDisabledNotice = false;
 
   User? get currentUser => _currentUser;
   UserProfileModel? get userProfile => _userProfile;
-  bool get isLoading => _isLoading;
+  bool get isInitializing => _isBootstrapping;
+  bool get isLoading => _isBootstrapping || _isLoading;
   bool get isAuthenticated => _currentUser != null;
   String? get errorMessage => _errorMessage;
   bool get accountDisabledNotice => _accountDisabledNotice;
@@ -44,10 +47,11 @@ class AuthProvider extends ChangeNotifier {
         _authorizedAdmins.contains(email);
   }
 
+  bool _isProfileDisabled(UserProfileModel? profile) =>
+      profile != null && (profile.disabled || profile.status == 'disabled');
+
   bool get isUserDisabled =>
-      _accountDisabledNotice ||
-      (_userProfile != null &&
-          (_userProfile!.disabled || _userProfile!.status == 'disabled'));
+      _accountDisabledNotice || _isProfileDisabled(_userProfile);
 
   bool get needsOnboarding {
     if (_currentUser == null) return false;
@@ -90,29 +94,84 @@ class AuthProvider extends ChangeNotifier {
 
     _authSub = _authService.authStateChanges.listen((user) {
       _currentUser = user;
+      if (_authOperationInProgress) {
+        return;
+      }
       _profileSub?.cancel();
 
       if (user != null) {
-        _profileSub = _firestoreService.getUserProfileStream(user.uid).listen((profile) {
-          if (profile != null) {
-            // Check if administrator has disabled this user
-            if (profile.disabled || profile.status == 'disabled') {
-              _accountDisabledNotice = true;
-              signOut();
-              notifyListeners();
-              return;
-            }
-          }
-          _userProfile = profile;
-          _isLoading = false;
-          notifyListeners();
-        });
+        _attachProfileStream(user);
       } else {
         _userProfile = null;
+        _isBootstrapping = false;
         _isLoading = false;
         notifyListeners();
       }
     });
+  }
+
+  void _attachProfileStream(User user) {
+    _profileSub?.cancel();
+    _profileSub = _firestoreService.getUserProfileStream(user.uid).listen(
+      (profile) async {
+        // Ignore late events if user already changed or signed out.
+        if (_currentUser?.uid != user.uid) return;
+
+        if (_isProfileDisabled(profile)) {
+          // Confirm against Firestore server before locking out so stale cached
+          // snapshots from before an admin reactivation never block login.
+          try {
+            final serverProfile =
+                await _firestoreService.getUserProfileFromServer(user.uid);
+            if (_currentUser?.uid != user.uid) return;
+            if (serverProfile != null && !_isProfileDisabled(serverProfile)) {
+              _accountDisabledNotice = false;
+              _userProfile = serverProfile;
+              _isBootstrapping = false;
+              _isLoading = false;
+              notifyListeners();
+              return;
+            }
+          } catch (_) {
+            // Offline or unreadable: fall through to fail closed.
+          }
+
+          await _forceDisabledSignOut();
+          return;
+        }
+
+        if (profile != null) {
+          _accountDisabledNotice = false;
+        }
+        _userProfile = profile;
+        _isBootstrapping = false;
+        _isLoading = false;
+        notifyListeners();
+      },
+      onError: (_) {
+        _isBootstrapping = false;
+        _isLoading = false;
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<void> _forceDisabledSignOut() async {
+    _accountDisabledNotice = true;
+    await _safeForceSignOut();
+  }
+
+  Future<void> _safeForceSignOut() async {
+    await _profileSub?.cancel();
+    _profileSub = null;
+    try {
+      await _authService.signOut();
+    } catch (_) {}
+    _currentUser = null;
+    _userProfile = null;
+    _isBootstrapping = false;
+    _isLoading = false;
+    notifyListeners();
   }
 
   Future<void> reloadUser() async {
@@ -134,6 +193,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> dismissDisabledNotice() async {
+    _accountDisabledNotice = false;
+    if (_currentUser != null || _authService.currentUser != null) {
+      await signOut();
+      return;
+    }
+    notifyListeners();
+  }
+
   Future<bool> checkEmailVerified() async {
     if (_currentUser == null) return false;
     await _currentUser!.reload();
@@ -148,35 +216,78 @@ class AuthProvider extends ChangeNotifier {
       await _firestoreService.updateUserProfile(_currentUser!.uid, {'phone': fullPhone});
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = _formatUnexpectedAuthError(e);
       notifyListeners();
       return false;
     }
   }
 
+  Future<void> _verifyServerProfileAndAttach(User user) async {
+    UserProfileModel? serverProfile;
+    try {
+      serverProfile = await _firestoreService.getUserProfileFromServer(user.uid);
+    } catch (_) {
+      await _safeForceSignOut();
+      rethrow;
+    }
+
+    if (_isProfileDisabled(serverProfile)) {
+      _accountDisabledNotice = true;
+      await _safeForceSignOut();
+      throw Exception(
+        'Your account has been deactivated by the system administrator. Please reach out to ${AppConstants.defaultPrimaryAdmin} for assistance.',
+      );
+    }
+
+    _accountDisabledNotice = false;
+    _currentUser = user;
+    _userProfile = serverProfile;
+    _attachProfileStream(user);
+    _isBootstrapping = false;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> signIn(String email, String password) async {
+    _authOperationInProgress = true;
     _isLoading = true;
     _errorMessage = null;
+    _accountDisabledNotice = false;
     notifyListeners();
 
     try {
-      await _authService.signInWithEmailAndPassword(email, password);
+      final credential =
+          await _authService.signInWithEmailAndPassword(email, password);
+      final user = credential.user ?? _authService.currentUser;
+      if (user == null) {
+        throw Exception('Authentication failed. Please try again.');
+      }
+      await _verifyServerProfileAndAttach(user);
     } on FirebaseAuthException catch (e) {
+      await _safeForceSignOut();
       _errorMessage = _getFriendlyAuthError(e.code);
-      _isLoading = false;
+      notifyListeners();
+      throw Exception(_errorMessage);
+    } on FirebaseException catch (e) {
+      await _safeForceSignOut();
+      _errorMessage = _getFriendlyFirestoreError(e);
       notifyListeners();
       throw Exception(_errorMessage);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
+      await _safeForceSignOut();
+      _errorMessage = _formatUnexpectedAuthError(e);
       notifyListeners();
       rethrow;
+    } finally {
+      _authOperationInProgress = false;
     }
   }
 
   Future<bool> signInWithGoogle() async {
+    _authOperationInProgress = true;
     _isLoading = true;
     _errorMessage = null;
+    _accountDisabledNotice = false;
     notifyListeners();
 
     try {
@@ -186,17 +297,29 @@ class AuthProvider extends ChangeNotifier {
         notifyListeners();
         return false;
       }
+      final user = credential.user ?? _authService.currentUser;
+      if (user == null) {
+        throw Exception('Google sign-in did not return an authenticated account.');
+      }
+      await _verifyServerProfileAndAttach(user);
       return true;
     } on FirebaseAuthException catch (e) {
+      await _safeForceSignOut();
       _errorMessage = _getFriendlyAuthError(e.code);
-      _isLoading = false;
+      notifyListeners();
+      throw Exception(_errorMessage);
+    } on FirebaseException catch (e) {
+      await _safeForceSignOut();
+      _errorMessage = _getFriendlyFirestoreError(e);
       notifyListeners();
       throw Exception(_errorMessage);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
+      await _safeForceSignOut();
+      _errorMessage = _formatUnexpectedAuthError(e);
       notifyListeners();
       rethrow;
+    } finally {
+      _authOperationInProgress = false;
     }
   }
 
@@ -205,34 +328,50 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     String? displayName,
   }) async {
+    _authOperationInProgress = true;
     _isLoading = true;
     _errorMessage = null;
+    _accountDisabledNotice = false;
     notifyListeners();
 
     try {
-      await _authService.createUserWithEmailAndPassword(
+      final credential = await _authService.createUserWithEmailAndPassword(
         email: email,
         password: password,
         displayName: displayName,
       );
-    } on FirebaseAuthException catch (e) {
-      _errorMessage = _getFriendlyAuthError(e.code);
+      final user = credential.user ?? _authService.currentUser;
+      if (user != null) {
+        _currentUser = user;
+        _attachProfileStream(user);
+      }
       _isLoading = false;
+      notifyListeners();
+    } on FirebaseAuthException catch (e) {
+      await _safeForceSignOut();
+      _errorMessage = _getFriendlyAuthError(e.code);
+      notifyListeners();
+      throw Exception(_errorMessage);
+    } on FirebaseException catch (e) {
+      await _safeForceSignOut();
+      _errorMessage = _getFriendlyFirestoreError(e);
       notifyListeners();
       throw Exception(_errorMessage);
     } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
+      await _safeForceSignOut();
+      _errorMessage = _formatUnexpectedAuthError(e);
       notifyListeners();
       rethrow;
+    } finally {
+      _authOperationInProgress = false;
     }
   }
 
   Future<void> resetPassword(String email) async {
     try {
       await _authService.sendPasswordResetEmail(email);
-    } catch (e) {
-      rethrow;
+    } on FirebaseAuthException catch (e) {
+      throw Exception(_getFriendlyAuthError(e.code));
     }
   }
 
@@ -254,34 +393,54 @@ class AuthProvider extends ChangeNotifier {
       await _firestoreService.updateUserProfile(_currentUser!.uid, updates);
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = _formatUnexpectedAuthError(e);
       notifyListeners();
       return false;
     }
   }
 
   Future<void> signOut() async {
-    await _profileSub?.cancel();
-    await _authService.signOut();
-    _currentUser = null;
-    _userProfile = null;
-    notifyListeners();
+    _accountDisabledNotice = false;
+    await _safeForceSignOut();
+  }
+
+  String _getFriendlyFirestoreError(FirebaseException e) {
+    if (e.code == 'permission-denied') {
+      return 'Unable to verify your account session right now. Please try signing in again.';
+    }
+    if (e.code == 'unavailable') {
+      return 'Network unavailable: Please check your internet connection and try again.';
+    }
+    return e.message ?? 'Unable to reach your account profile. Please try again.';
+  }
+
+  String _formatUnexpectedAuthError(Object e) {
+    return e.toString().replaceFirst('Exception: ', '');
   }
 
   String _getFriendlyAuthError(String code) {
     switch (code) {
       case 'user-not-found':
+        return 'User ID not found: No account is registered with this email address.';
       case 'wrong-password':
+        return 'Password mismatch: Incorrect password for this User ID.';
       case 'invalid-credential':
-        return 'Invalid email address or password';
+      case 'INVALID_LOGIN_CREDENTIALS':
+        return 'Invalid credentials: User ID (email) not found or password mismatch. Verify both fields or reset password.';
+      case 'user-disabled':
+        return 'This account has been deactivated by the administrator.';
       case 'email-already-in-use':
-        return 'An account already exists with this email';
+        return 'An account already exists with this User ID (email). Sign in instead.';
       case 'weak-password':
-        return 'Password must be at least 6 characters';
+        return 'Password must be at least 6 characters long.';
       case 'invalid-email':
-        return 'Please enter a valid email address';
+        return 'Invalid User ID: Please enter a valid email address.';
+      case 'too-many-requests':
+        return 'Too many failed sign-in attempts. Please wait a moment or reset your password.';
+      case 'network-request-failed':
+        return 'Network error: Please check your internet connection and try again.';
       default:
-        return 'Authentication failed. Please check your network and try again.';
+        return 'Authentication failed ($code). Please check your credentials and try again.';
     }
   }
 
