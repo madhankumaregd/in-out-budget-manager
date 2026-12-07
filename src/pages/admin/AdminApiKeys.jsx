@@ -139,7 +139,7 @@ const AdminApiKeys = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-purple-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
       </div>
     );
   }
@@ -168,7 +168,7 @@ const AdminApiKeys = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl hover:from-purple-500 hover:to-indigo-500 transition-all text-sm font-semibold"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             <span>Generate Key</span>
@@ -210,7 +210,7 @@ const AdminApiKeys = () => {
                 <div className="bg-slate-950/50 rounded-xl p-4 border border-white/5">
                   <p className="text-xs text-gray-400 mb-2 font-semibold">AUTHENTICATION</p>
                   <p className="text-sm text-gray-300 mb-2">
-                    Pass your API key in the <code className="text-purple-400 bg-purple-400/10 px-1.5 py-0.5 rounded">Authorization</code> header:
+                    Pass your API key in the <code className="text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded">Authorization</code> header:
                   </p>
                   <pre className="text-sm text-gray-300 font-mono bg-black/30 rounded-lg p-3 overflow-x-auto">
 {`Authorization: Bearer iom_xxxx_xxxx_xxxx_xxxx`}
@@ -231,7 +231,7 @@ const AdminApiKeys = () => {
                       <div key={i} className="flex items-center space-x-3">
                         <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
                           ep.method === "GET" ? "bg-emerald-500/20 text-emerald-400" :
-                          ep.method === "POST" ? "bg-violet-500/20 text-violet-400" :
+                          ep.method === "POST" ? "bg-blue-500/20 text-blue-400" :
                           "bg-red-500/20 text-red-400"
                         }`}>{ep.method}</span>
                         <code className="text-sm text-gray-300 font-mono">{ep.path}</code>
@@ -298,14 +298,14 @@ const AdminApiKeys = () => {
                   <div
                     className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                       apiKey.isActive
-                        ? "bg-purple-500/20"
+                        ? "bg-blue-500/20"
                         : "bg-gray-500/20"
                     }`}
                   >
                     <Key
                       className={`w-5 h-5 ${
                         apiKey.isActive
-                          ? "text-purple-400"
+                          ? "text-blue-400"
                           : "text-gray-500"
                       }`}
                     />
@@ -432,7 +432,7 @@ const AdminApiKeys = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl text-sm font-semibold"
+              className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               <span>Generate Your First Key</span>
@@ -448,8 +448,8 @@ const AdminApiKeys = () => {
         className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-6 space-y-4"
       >
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center">
-            <Zap className="w-5 h-5 text-purple-400" />
+          <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+            <Zap className="w-5 h-5 text-blue-400" />
           </div>
           <div>
             <h3 className="text-base font-bold text-white">External Website & API Integration Guide</h3>
@@ -481,8 +481,8 @@ fetch("https://your-domain/api/transactions?userId=USER_ID", {
           {/* Write Example */}
           <div className="bg-black/40 border border-white/5 rounded-xl p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-purple-400">2. CREATE TRANSACTION (POST)</span>
-              <span className="text-[10px] bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded">write</span>
+              <span className="text-xs font-semibold text-blue-400">2. CREATE TRANSACTION (POST)</span>
+              <span className="text-[10px] bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded">write</span>
             </div>
             <pre className="text-[11px] font-mono text-gray-300 bg-black/60 p-3 rounded-lg overflow-x-auto">
 {`// Create transaction from any external site
@@ -579,7 +579,7 @@ fetch("https://your-domain/api/transactions", {
                         value={newKeyName}
                         onChange={(e) => setNewKeyName(e.target.value)}
                         placeholder="e.g. ChatGPT Integration"
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                     </div>
                     <div>
@@ -591,7 +591,7 @@ fetch("https://your-domain/api/transactions", {
                         value={newKeyDesc}
                         onChange={(e) => setNewKeyDesc(e.target.value)}
                         placeholder="What will this key be used for?"
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                     </div>
                     <div>
@@ -614,7 +614,7 @@ fetch("https://your-domain/api/transactions", {
                               }}
                               className={`flex items-center space-x-2 p-3 rounded-xl border text-left text-sm transition-all ${
                                 isSelected
-                                  ? "bg-purple-500/10 border-purple-500/20 text-purple-300"
+                                  ? "bg-blue-500/10 border-blue-500/20 text-blue-300"
                                   : "bg-white/5 border-white/5 text-gray-400 hover:bg-white/10"
                               }`}
                             >
@@ -638,7 +638,7 @@ fetch("https://your-domain/api/transactions", {
                         onChange={(e) => setNewKeyRate(Number(e.target.value))}
                         min={1}
                         max={10000}
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                     </div>
                   </div>
@@ -652,7 +652,7 @@ fetch("https://your-domain/api/transactions", {
                     <button
                       onClick={handleCreate}
                       disabled={creating || !newKeyName.trim()}
-                      className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl hover:from-purple-500 hover:to-indigo-500 transition-all disabled:opacity-50 text-sm font-semibold flex items-center justify-center space-x-2"
+                      className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all disabled:opacity-50 text-sm font-semibold flex items-center justify-center space-x-2"
                     >
                       {creating ? (
                         <RefreshCw className="w-4 h-4 animate-spin" />

@@ -10,9 +10,11 @@ import 'package:mobile_app/models/notification_model.dart';
 import 'package:mobile_app/models/transaction_model.dart';
 import 'package:mobile_app/models/user_profile_model.dart';
 import 'package:mobile_app/providers/app_lock_provider.dart';
+import 'package:mobile_app/providers/auth_provider.dart';
 import 'package:mobile_app/providers/budget_provider.dart';
 import 'package:mobile_app/providers/theme_provider.dart';
 import 'package:mobile_app/screens/auth/login_screen.dart';
+import 'package:mobile_app/screens/transactions/transactions_screen.dart';
 import 'package:mobile_app/services/notification_service.dart';
 import 'package:mobile_app/services/session_security_service.dart';
 import 'package:mobile_app/widgets/account_detail_sheet.dart';
@@ -1024,9 +1026,13 @@ void main() {
 
         expect(tabNotifier.value, 0);
         expect(find.text('Page Dashboard'), findsOneWidget);
-        final pillTab0Left = tester
-            .getTopLeft(find.byKey(const ValueKey('bottom_nav_active_pill')))
-            .dx;
+        final navDetectorRect =
+            tester.getRect(find.byKey(const ValueKey('bottom_nav_swipe_detector')));
+        final pillRectTab0 =
+            tester.getRect(find.byKey(const ValueKey('bottom_nav_active_pill')));
+        expect(pillRectTab0.top, greaterThan(navDetectorRect.top + 4.0));
+        expect(navDetectorRect.bottom - pillRectTab0.bottom, greaterThan(10.0));
+        final pillTab0Left = pillRectTab0.left;
 
         // 1. Center swipe right-to-left on Dashboard -> moves to Transactions (tab 1)
         await tester.fling(
@@ -1129,7 +1135,47 @@ void main() {
       expect(AppColors.income(false), isNot(equals(AppColors.expense(false))));
       expect(AppColors.navBar(true), isNot(equals(Colors.black)));
       expect(AppColors.darkScaffoldBg, isNot(equals(Colors.black)));
+      expect(AppColors.accent(false), equals(const Color(0xFF2563EB)));
+      expect(AppColors.balanceGradient(false).colors,
+          equals(const [Color(0xFF1D4ED8), Color(0xFF2563EB)]));
     });
+
+    testWidgets(
+      'TransactionsScreen smoothly returns from past/future month to present month on bottom nav trigger',
+      (WidgetTester tester) async {
+        final fakeAuth = _FakeAuthProvider();
+        final budget = _FakeBudgetProvider(DateTime(2025, 2, 1));
+        final trigger = ValueNotifier<int>(0);
+        addTearDown(() {
+          budget.dispose();
+          trigger.dispose();
+        });
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<AuthProvider>.value(value: fakeAuth),
+              ChangeNotifierProvider<BudgetProvider>.value(value: budget),
+            ],
+            child: MaterialApp(
+              home: TransactionsScreen(presentMonthTrigger: trigger),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(budget.selectedMonth.year, 2025);
+        expect(budget.selectedMonth.month, 2);
+
+        // Simulate tapping Transactions bottom-navigation tab while on a past month
+        trigger.value++;
+        await tester.pumpAndSettle();
+
+        final now = DateTime.now();
+        expect(budget.selectedMonth.year, now.year);
+        expect(budget.selectedMonth.month, now.month);
+      },
+    );
 
     testWidgets('StatCard hero & tonal cards render cleanly at 1.30x Extra Large text scale',
         (WidgetTester tester) async {
@@ -1226,4 +1272,70 @@ class _FakeSessionSecurityService extends SessionSecurityService {
         ? (authenticated: true, error: null)
         : (authenticated: false, error: 'Authentication cancelled.');
   }
+}
+
+class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
+  @override
+  String get currencySymbol => '₹';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBudgetProvider extends ChangeNotifier implements BudgetProvider {
+  DateTime _selectedMonth;
+  bool _customRangeActive = false;
+
+  _FakeBudgetProvider(this._selectedMonth);
+
+  @override
+  List<AccountModel> get accounts => const [];
+
+  @override
+  List<TransactionModel> get transactions => const [];
+
+  @override
+  bool get isCustomRangeActive => _customRangeActive;
+
+  @override
+  bool get hasActiveFilters => false;
+
+  @override
+  String get filterType => 'all';
+
+  @override
+  String get filterAccountId => '';
+
+  @override
+  DateTime? get dateRangeStart => null;
+
+  @override
+  DateTime? get dateRangeEnd => null;
+
+  @override
+  String get searchQuery => '';
+
+  @override
+  DateTime get selectedMonth => _selectedMonth;
+
+  @override
+  void setSelectedMonth(DateTime month) {
+    _selectedMonth = DateTime(month.year, month.month, 1);
+    notifyListeners();
+  }
+
+  @override
+  void clearCustomDateRange() {
+    _customRangeActive = false;
+    notifyListeners();
+  }
+
+  @override
+  List<TransactionModel> getTransactionsForMonth(DateTime month) => const [];
+
+  @override
+  String getAccountName(String? accountId) => '';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

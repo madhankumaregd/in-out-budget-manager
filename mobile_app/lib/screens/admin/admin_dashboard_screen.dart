@@ -198,7 +198,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     occupied: readsTotal.toString(),
                     available: readsAvailable.toString(),
                     percent: readsPercent,
-                    color: const Color(0xFF8B5CF6),
+                    color: const Color(0xFF2563EB),
                     icon: Icons.visibility_outlined,
                     cardBg: cardBg,
                     cardBorder: cardBorder,
@@ -409,7 +409,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               Row(
                 children: [
-                  _legendDot('Reads', const Color(0xFF8B5CF6), textSubtitle),
+                  _legendDot('Reads', const Color(0xFF2563EB), textSubtitle),
                   const SizedBox(width: 10),
                   _legendDot('Writes', const Color(0xFF10B981), textSubtitle),
                 ],
@@ -476,7 +476,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     barRods: [
                       BarChartRodData(
                         toY: (item['reads'] as num).toDouble(),
-                        color: const Color(0xFF8B5CF6),
+                        color: const Color(0xFF2563EB),
                         width: 6,
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                       ),

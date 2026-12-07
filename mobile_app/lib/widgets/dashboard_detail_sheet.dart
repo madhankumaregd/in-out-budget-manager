@@ -124,9 +124,7 @@ class _DashboardDetailSheetState extends State<DashboardDetailSheet> {
     final itemBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textTitle = isDark ? Colors.white : AppColors.textPrimary;
     final textSubtitle = isDark ? const Color(0xFF94A3B8) : AppColors.textMuted;
-    final accountIconBg = isDark
-        ? const Color(0xFF312E81).withValues(alpha: 0.6)
-        : const Color(0xFFEEF2FF);
+    final accountIconBg = AppColors.accentTint(isDark);
 
     if (widget.mode == 'accounts') {
       return Column(

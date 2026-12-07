@@ -277,7 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               amountText: CurrencyFormatter.format(totalBalance, symbol: currency),
               subtitle: 'Across ${accounts.length} accounts',
               icon: Icons.account_balance_wallet_rounded,
-              gradient: AppColors.balanceCardGradient,
+              gradient: AppColors.balanceGradient(isDark),
               isHero: true,
               onTap: () => _showDetailSheet(context, 'accounts'),
             ),

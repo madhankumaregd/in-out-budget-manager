@@ -134,7 +134,7 @@ const Onboarding = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-500 via-blue-500 to-pink-500 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/20"></div>
 
       <motion.div
@@ -164,8 +164,8 @@ const Onboarding = () => {
               exit={{ opacity: 0, x: 20 }}
               className="text-center"
             >
-              <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Mail className="w-10 h-10 text-indigo-500" />
+              <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Mail className="w-10 h-10 text-blue-500" />
               </div>
               <h2 className="text-xl font-bold text-gray-800 mb-2">
                 Verify your email
@@ -181,7 +181,7 @@ const Onboarding = () => {
               <button
                 onClick={checkEmailVerified}
                 disabled={loading}
-                className="w-full bg-indigo-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-indigo-700 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <RefreshCw className="w-5 h-5 animate-spin" />
@@ -224,7 +224,7 @@ const Onboarding = () => {
                   <select
                     value={countryCode}
                     onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-1/3 px-3 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-white"
+                    className="w-1/3 px-3 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 bg-white"
                   >
                     {countryCodes.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -237,7 +237,7 @@ const Onboarding = () => {
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="9876543210"
-                    className="w-2/3 px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                    className="w-2/3 px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     required
                   />
                 </div>
@@ -266,8 +266,8 @@ const Onboarding = () => {
               className="space-y-6"
             >
               <div className="text-center mb-6">
-                <div className="w-20 h-20 bg-purple-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <User className="w-10 h-10 text-purple-500" />
+                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <User className="w-10 h-10 text-blue-500" />
                 </div>
                 <h2 className="text-xl font-bold text-gray-800 mb-1">
                   Final Touches
@@ -286,7 +286,7 @@ const Onboarding = () => {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="John Doe"
-                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
+                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                   required
                 />
               </div>
@@ -298,7 +298,7 @@ const Onboarding = () => {
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-purple-500 bg-white"
+                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 bg-white"
                 >
                   <option value="INR">Indian Rupee (₹)</option>
                   <option value="USD">US Dollar ($)</option>
@@ -310,7 +310,7 @@ const Onboarding = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-purple-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-purple-700 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
               >
                 {loading ? "Saving..." : "Go to Dashboard"}
                 <ArrowRight className="w-5 h-5" />

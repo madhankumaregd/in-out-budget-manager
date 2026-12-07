@@ -120,14 +120,14 @@ const CategoryField = ({
           <button
             type="button"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
-            className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+            className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
           >
             <span className={value ? "text-gray-900" : "text-gray-400"}>
               {value || "Select category"}
             </span>
             <ChevronDown
               className={`w-4 h-4 text-gray-500 transition-transform ${
-                isDropdownOpen ? "rotate-180 text-violet-600" : ""
+                isDropdownOpen ? "rotate-180 text-blue-600" : ""
               }`}
             />
           </button>
@@ -143,14 +143,14 @@ const CategoryField = ({
                     onChange(cat);
                     setIsDropdownOpen(false);
                   }}
-                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-violet-50 transition ${
+                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-blue-50 transition ${
                     value === cat
-                      ? "bg-violet-50 text-violet-700 font-semibold"
+                      ? "bg-blue-50 text-blue-700 font-semibold"
                       : "text-gray-700"
                   }`}
                 >
                   <span>{cat}</span>
-                  {value === cat && <Check className="w-4 h-4 text-violet-600" />}
+                  {value === cat && <Check className="w-4 h-4 text-blue-600" />}
                 </button>
               ))}
               <button
@@ -159,7 +159,7 @@ const CategoryField = ({
                   setIsDropdownOpen(false);
                   setIsManagerOpen(true);
                 }}
-                className="w-full px-3.5 py-2 text-left text-sm font-semibold text-violet-600 hover:bg-violet-50 border-t border-gray-100 flex items-center gap-2"
+                className="w-full px-3.5 py-2 text-left text-sm font-semibold text-blue-600 hover:bg-blue-50 border-t border-gray-100 flex items-center gap-2"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 Add / Edit Categories...
@@ -182,7 +182,7 @@ const CategoryField = ({
         <button
           type="button"
           onClick={() => setIsManagerOpen(true)}
-          className="p-2.5 bg-gray-50 hover:bg-violet-50 border border-gray-200 hover:border-violet-300 text-violet-600 rounded-xl transition shrink-0"
+          className="p-2.5 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 text-blue-600 rounded-xl transition shrink-0"
           title="Add or Edit Categories"
         >
           <Plus className="w-5 h-5" />
@@ -227,13 +227,13 @@ const CategoryField = ({
                   }
                 }}
                 placeholder="Add new category..."
-                className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+                className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleAdd}
-                className="px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50"
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50"
               >
                 Add
               </button>
@@ -261,7 +261,7 @@ const CategoryField = ({
                               handleSaveRename(cat);
                             }
                           }}
-                          className="flex-1 px-2.5 py-1.5 bg-gray-50 border border-violet-400 rounded-lg text-sm focus:outline-none"
+                          className="flex-1 px-2.5 py-1.5 bg-gray-50 border border-blue-400 rounded-lg text-sm focus:outline-none"
                         />
                         <button
                           type="button"
@@ -290,11 +290,11 @@ const CategoryField = ({
                             onChange(cat);
                             setIsManagerOpen(false);
                           }}
-                          className="flex-1 text-left text-sm text-gray-800 hover:text-violet-700 flex items-center gap-2 py-1"
+                          className="flex-1 text-left text-sm text-gray-800 hover:text-blue-700 flex items-center gap-2 py-1"
                         >
                           <span>{cat}</span>
                           {isCustom && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-50 text-violet-600">
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600">
                               Custom
                             </span>
                           )}
@@ -305,7 +305,7 @@ const CategoryField = ({
                             setEditingCat(cat);
                             setEditValue(cat);
                           }}
-                          className="p-1.5 text-violet-600 hover:bg-violet-50 rounded-lg"
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
                           title={`Edit ${cat}`}
                         >
                           <Pencil className="w-3.5 h-3.5" />

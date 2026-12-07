@@ -87,8 +87,8 @@ const MonthlySummaryModal = ({
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-              <BarChart2 className="w-6 h-6 text-indigo-600" />
+            <div className="w-11 h-11 bg-blue-50 rounded-2xl flex items-center justify-center shrink-0">
+              <BarChart2 className="w-6 h-6 text-blue-600" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-gray-800">Monthly Summary</h2>
@@ -122,7 +122,7 @@ const MonthlySummaryModal = ({
             {!isCurrentMonth && (
               <button
                 onClick={handleCurrentMonth}
-                className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md mt-0.5"
+                className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5"
               >
                 Jump to Current Month
               </button>

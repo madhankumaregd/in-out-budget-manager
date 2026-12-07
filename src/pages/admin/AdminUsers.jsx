@@ -208,7 +208,7 @@ const AdminUsers = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-purple-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
       </div>
     );
   }
@@ -234,7 +234,7 @@ const AdminUsers = () => {
           onClick={() => setStatusFilter("all")}
           className={`p-5 rounded-2xl border transition-all cursor-pointer ${
             statusFilter === "all"
-              ? "bg-purple-500/15 border-purple-500/40 ring-1 ring-purple-500/30 shadow-lg shadow-purple-500/10"
+              ? "bg-blue-500/15 border-blue-500/40 ring-1 ring-blue-500/30 shadow-lg shadow-blue-500/10"
               : "bg-white/[0.03] border-white/5 hover:border-white/10"
           }`}
         >
@@ -242,7 +242,7 @@ const AdminUsers = () => {
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
               Total User IDs
             </span>
-            <Users className="w-5 h-5 text-purple-400" />
+            <Users className="w-5 h-5 text-blue-400" />
           </div>
           <p className="text-3xl font-extrabold text-white">{totalUserCount}</p>
           <p className="text-xs text-gray-500 mt-1">All registered Firebase accounts</p>
@@ -300,7 +300,7 @@ const AdminUsers = () => {
             autoCorrect="off"
             autoComplete="off"
             placeholder="Search by User ID, Name, Email, or Phone..."
-            className="w-full pl-11 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 text-sm transition-all"
+            className="w-full pl-11 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 text-sm transition-all"
           />
         </div>
 
@@ -310,7 +310,7 @@ const AdminUsers = () => {
             onClick={() => setStatusFilter("all")}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               statusFilter === "all"
-                ? "bg-purple-600 text-white shadow-sm"
+                ? "bg-blue-600 text-white shadow-sm"
                 : "text-gray-400 hover:text-white"
             }`}
           >
@@ -396,7 +396,7 @@ const AdminUsers = () => {
                             className={`w-10 h-10 rounded-full flex items-center justify-center border shrink-0 mt-0.5 ${
                               isUserDisabled
                                 ? "bg-red-500/20 border-red-500/30 text-red-400"
-                                : "bg-gradient-to-br from-purple-500/30 to-indigo-500/30 border-purple-500/20 text-purple-300"
+                                : "bg-gradient-to-br from-blue-500/30 to-blue-500/30 border-blue-500/20 text-blue-300"
                             }`}
                           >
                             <span className="text-sm font-bold">
@@ -424,7 +424,7 @@ const AdminUsers = () => {
                               </span>
                               <button
                                 onClick={(e) => handleCopyId(user.id, e)}
-                                className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-purple-400 transition"
+                                className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-blue-400 transition"
                                 title="Copy User ID"
                               >
                                 {copiedId === user.id ? (
@@ -441,8 +441,8 @@ const AdminUsers = () => {
                       {/* Access Mode Toggle / Control */}
                       <td className="px-4 py-4 text-center whitespace-nowrap">
                         {user.email?.toLowerCase().trim() === "egdmadhankumar@gmail.com" ? (
-                          <span className="px-3 py-1 rounded-xl text-xs font-bold bg-violet-600/20 text-violet-300 border border-violet-500/30 flex items-center justify-center gap-1.5 shadow-xs">
-                            <Shield className="w-3.5 h-3.5 text-violet-400" />
+                          <span className="px-3 py-1 rounded-xl text-xs font-bold bg-blue-600/20 text-blue-300 border border-blue-500/30 flex items-center justify-center gap-1.5 shadow-xs">
+                            <Shield className="w-3.5 h-3.5 text-blue-400" />
                             Root Admin (Protected)
                           </span>
                         ) : (
@@ -504,7 +504,7 @@ const AdminUsers = () => {
                         <div className="flex items-center justify-end space-x-2">
                           <button
                             onClick={() => handleViewUser(user.id)}
-                            className="p-2 hover:bg-purple-500/10 rounded-lg text-gray-400 hover:text-purple-400 transition-colors"
+                            className="p-2 hover:bg-blue-500/10 rounded-lg text-gray-400 hover:text-blue-400 transition-colors"
                             title="View User Details"
                           >
                             <Eye className="w-4 h-4" />
@@ -571,7 +571,7 @@ const AdminUsers = () => {
 
               {detailLoading ? (
                 <div className="flex items-center justify-center p-12">
-                  <Loader className="w-8 h-8 text-purple-400 animate-spin" />
+                  <Loader className="w-8 h-8 text-blue-400 animate-spin" />
                 </div>
               ) : (
                 <>
@@ -594,7 +594,7 @@ const AdminUsers = () => {
                       </div>
                       {/* Copyable User ID in Header */}
                       <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-xs font-mono text-purple-300 bg-purple-500/10 px-2.5 py-1 rounded-lg border border-purple-500/20">
+                        <span className="text-xs font-mono text-blue-300 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20">
                           UID: {selectedUser.id}
                         </span>
                         <button
@@ -616,12 +616,12 @@ const AdminUsers = () => {
 
                   {/* Access Mode Toggle Bar inside Modal */}
                   {selectedUser.email?.toLowerCase().trim() === "egdmadhankumar@gmail.com" ? (
-                    <div className="px-6 py-3 bg-violet-500/10 border-b border-violet-500/20 flex items-center justify-between">
-                      <span className="text-xs text-violet-300 font-medium flex items-center gap-1.5">
-                        <Shield className="w-4 h-4 text-violet-400" />
+                    <div className="px-6 py-3 bg-blue-500/10 border-b border-blue-500/20 flex items-center justify-between">
+                      <span className="text-xs text-blue-300 font-medium flex items-center gap-1.5">
+                        <Shield className="w-4 h-4 text-blue-400" />
                         Primary Root Administrator Account
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-600/20 text-violet-300 border border-violet-500/30">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600/20 text-blue-300 border border-blue-500/30">
                         Protected Source Root
                       </span>
                     </div>
@@ -649,7 +649,7 @@ const AdminUsers = () => {
                     {/* User Info Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="bg-white/5 rounded-xl p-4 border border-white/5 flex items-center space-x-3">
-                        <Mail className="w-5 h-5 text-purple-400 shrink-0" />
+                        <Mail className="w-5 h-5 text-blue-400 shrink-0" />
                         <div className="min-w-0">
                           <p className="text-xs text-gray-500">Email Address</p>
                           <p className="text-sm text-white truncate">
@@ -690,7 +690,7 @@ const AdminUsers = () => {
                     {/* Accounts List */}
                     <div>
                       <h3 className="text-sm font-semibold text-gray-300 mb-3 flex items-center space-x-2">
-                        <Wallet className="w-4 h-4 text-purple-400" />
+                        <Wallet className="w-4 h-4 text-blue-400" />
                         <span>Accounts ({selectedUser.accounts?.length || 0})</span>
                       </h3>
                       <div className="space-y-2">
@@ -719,7 +719,7 @@ const AdminUsers = () => {
                     {/* Recent Transactions List */}
                     <div>
                       <h3 className="text-sm font-semibold text-gray-300 mb-3 flex items-center space-x-2">
-                        <ArrowUpDown className="w-4 h-4 text-purple-400" />
+                        <ArrowUpDown className="w-4 h-4 text-blue-400" />
                         <span>
                           Recent Transactions ({selectedUser.transactions?.length || 0} total)
                         </span>
@@ -737,7 +737,7 @@ const AdminUsers = () => {
                                     ? "bg-emerald-500/20"
                                     : tx.type === "expense"
                                     ? "bg-red-500/20"
-                                    : "bg-violet-500/20"
+                                    : "bg-blue-500/20"
                                 }`}
                               >
                                 <ArrowUpDown
@@ -746,7 +746,7 @@ const AdminUsers = () => {
                                       ? "text-emerald-400"
                                       : tx.type === "expense"
                                       ? "text-red-400"
-                                      : "text-violet-400"
+                                      : "text-blue-400"
                                   }`}
                                 />
                               </div>
@@ -767,7 +767,7 @@ const AdminUsers = () => {
                                   ? "text-emerald-400"
                                   : tx.type === "expense"
                                   ? "text-red-400"
-                                  : "text-violet-400"
+                                  : "text-blue-400"
                               }`}
                             >
                               {tx.type === "income" ? "+" : tx.type === "expense" ? "−" : ""}
@@ -828,7 +828,7 @@ const AdminUsers = () => {
                 <span className="text-white font-semibold">
                   {deleteConfirm.displayName || deleteConfirm.email}
                 </span>{" "}
-                (UID: <span className="font-mono text-purple-300">{deleteConfirm.id}</span>) and all associated data.
+                (UID: <span className="font-mono text-blue-300">{deleteConfirm.id}</span>) and all associated data.
               </p>
 
               <p className="text-xs text-gray-500 mb-2">

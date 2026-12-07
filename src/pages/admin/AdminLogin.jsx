@@ -50,12 +50,12 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center px-4 py-12">
       {/* Ambient background orbs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
         <div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl animate-pulse"
+          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse"
           style={{ animationDelay: "1s" }}
         />
         <div
@@ -73,7 +73,7 @@ const AdminLogin = () => {
         {/* Glassmorphism card */}
         <div className="bg-white/5 backdrop-blur-2xl rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
           {/* Top gradient bar */}
-          <div className="h-1 bg-gradient-to-r from-purple-500 via-fuchsia-500 to-indigo-500" />
+          <div className="h-1 bg-gradient-to-r from-blue-500 via-fuchsia-500 to-blue-500" />
 
           <div className="p-8 sm:p-10">
             {/* Shield icon */}
@@ -81,9 +81,9 @@ const AdminLogin = () => {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-              className="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-purple-500/20 to-indigo-500/20 rounded-2xl border border-purple-500/20 flex items-center justify-center shadow-inner"
+              className="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-blue-500/20 to-blue-500/20 rounded-2xl border border-blue-500/20 flex items-center justify-center shadow-inner"
             >
-              <Shield className="w-10 h-10 text-purple-400" />
+              <Shield className="w-10 h-10 text-blue-400" />
             </motion.div>
 
             <motion.div
@@ -105,14 +105,14 @@ const AdminLogin = () => {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-purple-500/15 to-indigo-500/15 border border-purple-500/30"
+                className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-blue-500/15 to-blue-500/15 border border-blue-500/30"
               >
                 <div className="flex items-center space-x-3 mb-3">
-                  <div className="w-8 h-8 rounded-full bg-purple-500/30 flex items-center justify-center text-purple-300">
+                  <div className="w-8 h-8 rounded-full bg-blue-500/30 flex items-center justify-center text-blue-300">
                     <UserCheck className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0 text-left">
-                    <p className="text-xs text-purple-300 font-medium">Logged in as</p>
+                    <p className="text-xs text-blue-300 font-medium">Logged in as</p>
                     <p className="text-sm text-white font-semibold truncate">
                       {firebaseUser.email}
                     </p>
@@ -121,7 +121,7 @@ const AdminLogin = () => {
                 <button
                   type="button"
                   onClick={handleInstantEnter}
-                  className="w-full py-2.5 px-4 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center space-x-2 transition-all shadow-lg shadow-purple-600/30 hover:shadow-purple-600/50"
+                  className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center space-x-2 transition-all shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50"
                 >
                   <span>Enter as Current User</span>
                   <ArrowRight className="w-4 h-4" />
@@ -148,13 +148,13 @@ const AdminLogin = () => {
                   Email Address
                 </label>
                 <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-purple-400 transition-colors" />
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-blue-400 transition-colors" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@example.com"
-                    className="w-full pl-11 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                    className="w-full pl-11 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
                     required
                     autoFocus
                   />
@@ -167,13 +167,13 @@ const AdminLogin = () => {
                   Password
                 </label>
                 <div className="relative group">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-purple-400 transition-colors" />
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-blue-400 transition-colors" />
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full pl-11 pr-11 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                    className="w-full pl-11 pr-11 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
                     required
                   />
                   <button
@@ -191,7 +191,7 @@ const AdminLogin = () => {
                 whileTap={{ scale: 0.99 }}
                 type="submit"
                 disabled={loading || !email || !password}
-                className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-purple-500 hover:to-indigo-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg shadow-purple-600/30"
+                className="w-full py-3.5 bg-gradient-to-r from-blue-600 to-blue-600 text-white font-semibold rounded-xl hover:from-blue-500 hover:to-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/30"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

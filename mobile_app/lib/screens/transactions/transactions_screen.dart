@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -13,7 +14,12 @@ import '../../widgets/edit_transaction_sheet.dart';
 import '../../widgets/month_analysis_sheet.dart';
 
 class TransactionsScreen extends StatefulWidget {
-  const TransactionsScreen({super.key});
+  final ValueListenable<int>? presentMonthTrigger;
+
+  const TransactionsScreen({
+    super.key,
+    this.presentMonthTrigger,
+  });
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -41,13 +47,76 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final initialPage = _monthToIndex(budget.selectedMonth).clamp(0, _totalMonths - 1);
     _lastSyncedPage = initialPage;
     _pageController = PageController(initialPage: initialPage);
+    widget.presentMonthTrigger?.addListener(_handlePresentMonthTrigger);
+    if ((widget.presentMonthTrigger?.value ?? 0) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _handlePresentMonthTrigger();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.presentMonthTrigger != widget.presentMonthTrigger) {
+      oldWidget.presentMonthTrigger?.removeListener(_handlePresentMonthTrigger);
+      widget.presentMonthTrigger?.addListener(_handlePresentMonthTrigger);
+    }
   }
 
   @override
   void dispose() {
+    widget.presentMonthTrigger?.removeListener(_handlePresentMonthTrigger);
     _searchController.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _handlePresentMonthTrigger() {
+    if (!mounted) return;
+    final budget = context.read<BudgetProvider>();
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month, 1);
+    final targetPage = _monthToIndex(currentMonth).clamp(0, _totalMonths - 1);
+
+    if (budget.isCustomRangeActive) {
+      _lastSyncedPage = targetPage;
+      budget.clearCustomDateRange();
+      budget.setSelectedMonth(currentMonth);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageController.hasClients) {
+          _pageController.animateToPage(
+            targetPage,
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+      return;
+    }
+
+    final currentPage = _pageController.hasClients &&
+            _pageController.position.hasContentDimensions &&
+            _pageController.page != null
+        ? _pageController.page!.round()
+        : _monthToIndex(budget.selectedMonth).clamp(0, _totalMonths - 1);
+    if (currentPage == targetPage &&
+        budget.selectedMonth.year == currentMonth.year &&
+        budget.selectedMonth.month == currentMonth.month) {
+      return;
+    }
+
+    if (_pageController.hasClients && _pageController.position.hasContentDimensions) {
+      _lastSyncedPage = targetPage;
+      _pageController.animateToPage(
+        targetPage,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _lastSyncedPage = targetPage;
+      budget.setSelectedMonth(currentMonth);
+    }
   }
 
   void _animateToPrevMonth() {

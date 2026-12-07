@@ -36,7 +36,7 @@ const Navigation = () => {
               className="flex items-center space-x-2 cursor-pointer"
               onClick={() => navigate("/dashboard")}
             >
-              <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                 <span className="text-white font-display font-bold text-lg">₹</span>
               </div>
               <h1 className="text-xl font-bold font-display text-slate-900 tracking-tight">
@@ -55,7 +55,7 @@ const Navigation = () => {
                       whileTap={{ scale: 0.95 }}
                       className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 ${
                         isActive
-                          ? "bg-indigo-600 text-white shadow-xs"
+                          ? "bg-blue-600 text-white shadow-xs"
                           : "text-slate-600 hover:bg-slate-100"
                       }`}
                     >
@@ -71,10 +71,10 @@ const Navigation = () => {
                   <motion.div
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-sm font-semibold transition shadow-xs"
+                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-sm font-semibold transition shadow-xs"
                     title="Open Administrator Portal"
                   >
-                    <Shield className="w-4 h-4 text-violet-600" />
+                    <Shield className="w-4 h-4 text-blue-600" />
                     <span>Admin Portal</span>
                   </motion.div>
                 </Link>
@@ -90,7 +90,7 @@ const Navigation = () => {
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/accounts")}
               title="Accounts & Profile"
-              className="w-9 h-9 bg-indigo-600 hover:bg-indigo-700 rounded-full flex items-center justify-center shadow-xs cursor-pointer transition-colors"
+              className="w-9 h-9 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center shadow-xs cursor-pointer transition-colors"
             >
               <User className="w-4 h-4 text-white" />
             </motion.button>
@@ -128,11 +128,11 @@ const Navigation = () => {
                     <div
                       className={`flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 ${
                         isActive
-                          ? "bg-indigo-50 text-indigo-600 font-semibold"
+                          ? "bg-blue-50 text-blue-600 font-semibold"
                           : "text-gray-600 hover:bg-gray-50"
                       }`}
                     >
-                      <Icon className={`w-5 h-5 ${isActive ? "text-indigo-600" : "text-gray-400"}`} />
+                      <Icon className={`w-5 h-5 ${isActive ? "text-blue-600" : "text-gray-400"}`} />
                       <span>{item.label}</span>
                     </div>
                   </Link>
@@ -144,10 +144,10 @@ const Navigation = () => {
                   <motion.div
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-sm font-semibold transition shadow-xs"
+                    className="flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-sm font-semibold transition shadow-xs"
                     title="Open Administrator Portal"
                   >
-                    <Shield className="w-4 h-4 text-purple-600" />
+                    <Shield className="w-4 h-4 text-blue-600" />
                     <span>Admin Portal</span>
                   </motion.div>
                 </Link>

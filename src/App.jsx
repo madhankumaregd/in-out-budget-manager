@@ -33,7 +33,7 @@ const PageLoader = ({ dark = false }) => (
   >
     <div className="flex flex-col items-center space-y-4">
       <div
-        className={`animate-spin rounded-full h-10 w-10 border-[3px] border-transparent ${dark ? "border-t-purple-500" : "border-t-indigo-600"}`}
+        className={`animate-spin rounded-full h-10 w-10 border-[3px] border-transparent ${dark ? "border-t-blue-500" : "border-t-blue-600"}`}
       />
       <p className={`text-sm ${dark ? "text-gray-500" : "text-gray-400"}`}>
         Loading…

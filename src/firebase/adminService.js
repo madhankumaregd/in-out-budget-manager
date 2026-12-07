@@ -666,7 +666,7 @@ export const getDatabaseAnalytics = async ({
         percent: Number(
           ((collectionStorage.transactions / totalOccupiedBytes) * 100).toFixed(1)
         ) || 0,
-        color: "#8B5CF6",
+        color: "#2563EB",
       },
       {
         id: "users",
@@ -943,7 +943,7 @@ export const getDatabaseAnalytics = async ({
       },
       timeline,
       operationBreakdown: [
-        { name: "Reads", value: consumedReads, color: "#8B5CF6" },
+        { name: "Reads", value: consumedReads, color: "#2563EB" },
         { name: "Writes", value: consumedWrites, color: "#06B6D4" },
         { name: "Deletes", value: consumedDeletes, color: "#EF4444" },
       ],

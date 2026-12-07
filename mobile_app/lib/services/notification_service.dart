@@ -244,7 +244,7 @@ class NotificationService {
         showWhen: true,
         icon: '@drawable/ic_notification',
         largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-        color: const Color(0xFF4F46E5),
+        color: const Color(0xFF2563EB),
       );
 
       const iosDetails = DarwinNotificationDetails(
@@ -605,7 +605,7 @@ class NotificationService {
         showWhen: true,
         icon: '@drawable/ic_notification',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-        color: Color(0xFF4F46E5),
+        color: Color(0xFF2563EB),
       );
 
       const iosDetails = DarwinNotificationDetails(

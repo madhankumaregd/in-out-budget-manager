@@ -105,8 +105,8 @@ const AdminDashboard = () => {
     return (
       <div className="flex flex-col items-center justify-center h-96 space-y-4">
         <div className="relative">
-          <div className="w-12 h-12 rounded-2xl border-2 border-purple-500/20 border-t-purple-500 animate-spin" />
-          <Database className="w-6 h-6 text-purple-400 absolute inset-0 m-auto" />
+          <div className="w-12 h-12 rounded-2xl border-2 border-blue-500/20 border-t-blue-500 animate-spin" />
+          <Database className="w-6 h-6 text-blue-400 absolute inset-0 m-auto" />
         </div>
         <p className="text-sm text-gray-400">Loading database telemetry & storage metrics...</p>
       </div>
@@ -121,8 +121,8 @@ const AdminDashboard = () => {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-2 border-b border-white/5">
         <div>
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-purple-500/20 to-indigo-500/20 rounded-xl border border-purple-500/30 flex items-center justify-center shadow-inner">
-              <Database className="w-5 h-5 text-purple-400" />
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500/20 to-blue-500/20 rounded-xl border border-blue-500/30 flex items-center justify-center shadow-inner">
+              <Database className="w-5 h-5 text-blue-400" />
             </div>
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -145,7 +145,7 @@ const AdminDashboard = () => {
                 onClick={() => setFilter(opt.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   filter === opt.id
-                    ? "bg-purple-600 text-white shadow-lg shadow-purple-600/30"
+                    ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
@@ -163,7 +163,7 @@ const AdminDashboard = () => {
             className="flex items-center space-x-2 px-3.5 py-2 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-all text-xs font-medium"
             title={`Last updated: ${lastUpdated.toLocaleTimeString()}`}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-purple-400" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-blue-400" : ""}`} />
             <span>Refresh</span>
           </motion.button>
         </div>
@@ -178,9 +178,9 @@ const AdminDashboard = () => {
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="p-4 bg-purple-950/20 border border-purple-500/20 rounded-2xl flex flex-wrap items-center gap-4">
-              <div className="flex items-center space-x-2 text-purple-300 text-xs font-medium">
-                <Calendar className="w-4 h-4 text-purple-400" />
+            <div className="p-4 bg-blue-950/20 border border-blue-500/20 rounded-2xl flex flex-wrap items-center gap-4">
+              <div className="flex items-center space-x-2 text-blue-300 text-xs font-medium">
+                <Calendar className="w-4 h-4 text-blue-400" />
                 <span>Custom Date Window:</span>
               </div>
               <div className="flex items-center space-x-2">
@@ -189,7 +189,7 @@ const AdminDashboard = () => {
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500"
+                  className="px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div className="flex items-center space-x-2">
@@ -198,12 +198,12 @@ const AdminDashboard = () => {
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-purple-500"
+                  className="px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
               <button
                 onClick={handleApplyCustomRange}
-                className="px-4 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-medium transition-colors"
+                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors"
               >
                 Apply Range
               </button>
@@ -222,14 +222,14 @@ const AdminDashboard = () => {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-950/40 via-slate-900/60 to-slate-900/90 border border-purple-500/20 p-5 shadow-xl backdrop-blur-xl"
+          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-950/40 via-slate-900/60 to-slate-900/90 border border-blue-500/20 p-5 shadow-xl backdrop-blur-xl"
         >
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-purple-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
               Document Reads
             </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Eye className="w-4 h-4 text-purple-400" />
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+              <Eye className="w-4 h-4 text-blue-400" />
             </div>
           </div>
           <div className="flex items-baseline space-x-2">
@@ -240,7 +240,7 @@ const AdminDashboard = () => {
               / {(reads?.available || 0).toLocaleString()}
             </span>
           </div>
-          <p className="text-xs text-purple-300/80 mt-1 font-mono">
+          <p className="text-xs text-blue-300/80 mt-1 font-mono">
             {reads?.percentage || 0}% of quota consumed
           </p>
 
@@ -251,7 +251,7 @@ const AdminDashboard = () => {
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(100, Math.max(reads?.percentage || 0, 1))}%` }}
                 transition={{ duration: 0.8 }}
-                className="h-full bg-gradient-to-r from-purple-500 to-indigo-400 rounded-full"
+                className="h-full bg-gradient-to-r from-blue-500 to-blue-400 rounded-full"
               />
             </div>
             <div className="flex justify-between items-center text-[11px] text-gray-400 mt-1.5">
@@ -480,7 +480,7 @@ const AdminDashboard = () => {
           {/* Donut Chart */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center p-4 bg-slate-900/40 border border-white/5 rounded-2xl">
             <p className="text-xs font-semibold text-gray-300 mb-2 self-start flex items-center space-x-1.5">
-              <Layers className="w-3.5 h-3.5 text-purple-400" />
+              <Layers className="w-3.5 h-3.5 text-blue-400" />
               <span>Storage Share by Collection</span>
             </p>
             <div className="w-full h-64 relative flex items-center justify-center">
@@ -582,13 +582,13 @@ const AdminDashboard = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center space-x-2.5">
-              <Activity className="w-5 h-5 text-purple-400" />
+              <Activity className="w-5 h-5 text-blue-400" />
               <h2 className="text-xl font-bold text-white tracking-tight">
                 Database Operation Timeline
               </h2>
             </div>
             <p className="text-xs text-gray-400 mt-1">
-              Document Reads (Purple), Document Writes (Cyan) & Deletes (Rose) across selected window
+              Document Reads (Blue), Document Writes (Cyan) & Deletes (Rose) across selected window
             </p>
           </div>
 
@@ -598,7 +598,7 @@ const AdminDashboard = () => {
               onClick={() => setChartType("area")}
               className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
                 chartType === "area"
-                  ? "bg-purple-600 text-white"
+                  ? "bg-blue-600 text-white"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -608,7 +608,7 @@ const AdminDashboard = () => {
               onClick={() => setChartType("bar")}
               className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
                 chartType === "bar"
-                  ? "bg-purple-600 text-white"
+                  ? "bg-blue-600 text-white"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -624,8 +624,8 @@ const AdminDashboard = () => {
                 <AreaChart data={timeline} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="readsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.5} />
-                      <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.5} />
+                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0.0} />
                     </linearGradient>
                     <linearGradient id="writesGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.5} />
@@ -655,7 +655,7 @@ const AdminDashboard = () => {
                     type="monotone"
                     dataKey="reads"
                     name="Reads"
-                    stroke="#8B5CF6"
+                    stroke="#2563EB"
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#readsGrad)"
@@ -696,7 +696,7 @@ const AdminDashboard = () => {
                     axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
                   />
                   <Tooltip contentStyle={customTooltipStyle} />
-                  <Bar dataKey="reads" name="Reads" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="reads" name="Reads" fill="#2563EB" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="writes" name="Writes" fill="#06B6D4" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="deletes" name="Deletes" fill="#EF4444" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -712,7 +712,7 @@ const AdminDashboard = () => {
         {/* Legend */}
         <div className="flex flex-wrap items-center justify-center gap-6 mt-4 pt-4 border-t border-white/5 text-xs">
           <div className="flex items-center space-x-2">
-            <span className="w-3 h-3 rounded bg-purple-500" />
+            <span className="w-3 h-3 rounded bg-blue-500" />
             <span className="text-gray-300 font-medium">Document Reads</span>
           </div>
           <div className="flex items-center space-x-2">
@@ -731,7 +731,7 @@ const AdminDashboard = () => {
         {/* Read to Write Ratio */}
         <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-5">
           <div className="flex items-center space-x-2 text-xs text-gray-400 mb-2">
-            <Zap className="w-4 h-4 text-purple-400" />
+            <Zap className="w-4 h-4 text-blue-400" />
             <span>Read/Write Ratio</span>
           </div>
           <p className="text-2xl font-bold text-white font-mono">
@@ -759,7 +759,7 @@ const AdminDashboard = () => {
         {/* Average Latency */}
         <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-5">
           <div className="flex items-center space-x-2 text-xs text-gray-400 mb-2">
-            <TrendingUp className="w-4 h-4 text-violet-400" />
+            <TrendingUp className="w-4 h-4 text-blue-400" />
             <span>Average Retrieval Latency</span>
           </div>
           <p className="text-2xl font-bold text-white font-mono">
@@ -773,7 +773,7 @@ const AdminDashboard = () => {
         {/* System Health / Quota Status */}
         <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-5">
           <div className="flex items-center space-x-2 text-xs text-gray-400 mb-2">
-            <Server className="w-4 h-4 text-violet-400" />
+            <Server className="w-4 h-4 text-blue-400" />
             <span>Quota Safety Status</span>
           </div>
           <div className="flex items-center space-x-2">

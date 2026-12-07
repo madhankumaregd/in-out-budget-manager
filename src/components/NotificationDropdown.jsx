@@ -67,13 +67,13 @@ const NotificationDropdown = () => {
         return <AlertTriangle className="w-4 h-4 text-red-500" />;
       case "daily_summary":
       case "weekly_summary":
-        return <BarChart2 className="w-4 h-4 text-violet-600" />;
+        return <BarChart2 className="w-4 h-4 text-blue-600" />;
       case "high_expense":
         return <TrendingDown className="w-4 h-4 text-red-500" />;
       case "income":
         return <TrendingUp className="w-4 h-4 text-emerald-500" />;
       default:
-        return <Bell className="w-4 h-4 text-violet-600" />;
+        return <Bell className="w-4 h-4 text-blue-600" />;
     }
   };
 
@@ -91,7 +91,7 @@ const NotificationDropdown = () => {
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={handleToggle}
-        className="relative p-2 text-gray-600 hover:text-violet-600 hover:bg-gray-100 rounded-xl transition"
+        className="relative p-2 text-gray-600 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition"
         title="Notifications"
       >
         <Bell className="w-5 h-5" />
@@ -126,7 +126,7 @@ const NotificationDropdown = () => {
                 {unreadCount > 0 && (
                   <button
                     onClick={() => markAllNotificationsAsRead(currentUser.uid)}
-                    className="p-1.5 text-gray-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition"
+                    className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
                     title="Mark all as read"
                   >
                     <CheckCheck className="w-4 h-4" />
@@ -176,7 +176,7 @@ const NotificationDropdown = () => {
                     className={`flex items-start gap-3 p-3 rounded-xl transition cursor-pointer my-1 ${
                       n.read
                         ? "hover:bg-gray-50 text-gray-600"
-                        : "bg-violet-50/40 hover:bg-violet-50/70 text-gray-900 border-l-2 border-violet-500"
+                        : "bg-blue-50/40 hover:bg-blue-50/70 text-gray-900 border-l-2 border-blue-500"
                     }`}
                   >
                     <div className="p-2 rounded-xl bg-gray-100/80 shrink-0 mt-0.5">

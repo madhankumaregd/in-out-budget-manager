@@ -176,7 +176,7 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
             onHorizontalDragEnd: _handleHorizontalDragEnd,
             onHorizontalDragCancel: _handleHorizontalDragCancel,
             child: SizedBox(
-              height: 64,
+              height: 68,
               child: LayoutBuilder(
               builder: (context, constraints) {
                 final count = widget.items.length;
@@ -186,19 +186,20 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
 
                 return Stack(
                   children: [
-                    AnimatedBuilder(
-                      animation: Listenable.merge([
-                        widget.pageController,
-                        widget.tabIndexNotifier,
-                      ]),
-                      builder: (_, _) {
-                        final pageOffset = _currentPageOffset();
-                        final pillLeft =
-                            ((pageOffset + 0.5) * slotWidth) - (pillWidth / 2);
+                    Center(
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([
+                          widget.pageController,
+                          widget.tabIndexNotifier,
+                        ]),
+                        builder: (_, _) {
+                          final pageOffset = _currentPageOffset();
+                          final pillLeft =
+                              ((pageOffset + 0.5) * slotWidth) - (pillWidth / 2);
 
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
                               height: 30,
@@ -249,7 +250,7 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 4),
                             Row(
                               children: List.generate(count, (i) {
                                 final weight =
@@ -289,6 +290,7 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
                           ],
                         );
                       },
+                    ),
                     ),
                     Positioned.fill(
                       child: Row(

@@ -166,7 +166,7 @@ const Accounts = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
       </div>
     );
   }
@@ -196,7 +196,7 @@ const Accounts = () => {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => setShowEditProfileModal(true)}
-              className="bg-indigo-600 text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 hover:bg-indigo-700 transition shadow-xs"
+              className="bg-blue-600 text-white px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-2 hover:bg-blue-700 transition shadow-xs"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
@@ -205,7 +205,7 @@ const Accounts = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-              <User className="w-4 h-4 text-indigo-600" />
+              <User className="w-4 h-4 text-blue-600" />
               <div className="truncate">
                 <p className="text-[11px] text-gray-400 font-medium">Full Name</p>
                 <p className="text-sm font-semibold text-gray-800 truncate">
@@ -214,7 +214,7 @@ const Accounts = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-              <Mail className="w-4 h-4 text-indigo-600" />
+              <Mail className="w-4 h-4 text-blue-600" />
               <div className="truncate">
                 <p className="text-[11px] text-gray-400 font-medium">Email</p>
                 <p className="text-sm font-semibold text-gray-800 truncate">
@@ -223,7 +223,7 @@ const Accounts = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-              <Phone className="w-4 h-4 text-indigo-600" />
+              <Phone className="w-4 h-4 text-blue-600" />
               <div className="truncate">
                 <p className="text-[11px] text-gray-400 font-medium">Phone</p>
                 <p className="text-sm font-semibold text-gray-800 truncate">
@@ -232,7 +232,7 @@ const Accounts = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
-              <CreditCard className="w-4 h-4 text-indigo-600" />
+              <CreditCard className="w-4 h-4 text-blue-600" />
               <div className="truncate">
                 <p className="text-[11px] text-gray-500 font-medium">Currency</p>
                 <p className="text-sm font-semibold text-gray-800 truncate">
@@ -260,7 +260,7 @@ const Accounts = () => {
                   onClick={() => setTextScale(opt.value)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                     textScale === opt.value
-                      ? "bg-white text-indigo-600 shadow-xs"
+                      ? "bg-white text-blue-600 shadow-xs"
                       : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
@@ -287,12 +287,12 @@ const Accounts = () => {
               </p>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 font-semibold border border-violet-100">
+              <span className="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-100">
                 {accounts.length} Account{accounts.length === 1 ? "" : "s"}
               </span>
               <button
                 onClick={() => setShowAddAccountModal(true)}
-                className="flex items-center space-x-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm hover:opacity-95 transition"
+                className="flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 to-blue-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm hover:opacity-95 transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Account</span>
@@ -311,7 +311,7 @@ const Accounts = () => {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-violet-100 transition-all overflow-hidden"
+                    className="bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-blue-100 transition-all overflow-hidden"
                   >
                     {/* ── MOBILE VIEW: Just Account Value and Name Visible ── */}
                     {/* "in mobile view: just account value only has to visible in the account page
@@ -321,8 +321,8 @@ const Accounts = () => {
                       className="md:hidden p-4 flex items-center justify-between cursor-pointer active:bg-gray-50 transition-colors"
                     >
                       <div className="flex items-center space-x-3.5">
-                        <div className="w-11 h-11 bg-indigo-50 rounded-xl flex items-center justify-center shrink-0 border border-indigo-100">
-                          <Icon className="w-5 h-5 text-indigo-600" />
+                        <div className="w-11 h-11 bg-blue-50 rounded-xl flex items-center justify-center shrink-0 border border-blue-100">
+                          <Icon className="w-5 h-5 text-blue-600" />
                         </div>
                         <div>
                           <h3 className="font-semibold text-slate-900 text-base">
@@ -353,8 +353,8 @@ const Accounts = () => {
                       className="hidden md:flex items-center justify-between p-5 cursor-pointer hover:bg-gray-50/50 transition-colors"
                     >
                       <div className="flex items-center space-x-4">
-                        <div className="w-12 h-12 bg-gradient-to-br from-violet-50 to-purple-50 rounded-2xl flex items-center justify-center shrink-0 border border-violet-100 shadow-xs">
-                          <Icon className="w-6 h-6 text-violet-600" />
+                        <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-blue-50 rounded-2xl flex items-center justify-center shrink-0 border border-blue-100 shadow-xs">
+                          <Icon className="w-6 h-6 text-blue-600" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
@@ -374,7 +374,7 @@ const Accounts = () => {
                       <div className="flex items-center space-x-6">
                         {/* Account Value */}
                         <div className="text-right">
-                          <p className="text-2xl font-extrabold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+                          <p className="text-2xl font-extrabold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
                             {currencySymbol}
                             {account.balance?.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
@@ -392,7 +392,7 @@ const Accounts = () => {
                         >
                           <button
                             onClick={() => setSelectedDetailAccount(account)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl transition border border-violet-100 shadow-xs"
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition border border-blue-100 shadow-xs"
                             title="View graph and transactions popup"
                           >
                             <TrendingUp className="w-3.5 h-3.5" />
@@ -400,7 +400,7 @@ const Accounts = () => {
                           </button>
                           <button
                             onClick={() => setEditingAccount(account.id)}
-                            className="p-2 text-gray-500 hover:text-violet-600 hover:bg-violet-50 rounded-xl transition"
+                            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition"
                             title="Edit Account"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -549,7 +549,7 @@ const Accounts = () => {
                   name="accountName"
                   type="text"
                   defaultValue={currentEditingAccountObj.name}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
                   required
                 />
               </div>
@@ -563,7 +563,7 @@ const Accounts = () => {
                   type="number"
                   step="0.01"
                   defaultValue={currentEditingAccountObj.balance}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
                   required
                 />
               </div>
@@ -575,7 +575,7 @@ const Accounts = () => {
                 <select
                   name="accountType"
                   defaultValue={currentEditingAccountObj.type}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
                 >
                   <option value="bank">Bank Account</option>
                   <option value="savings">Savings Account</option>
@@ -594,7 +594,7 @@ const Accounts = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-xs"
+                  className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition shadow-xs"
                 >
                   Save Changes
                 </button>

@@ -82,7 +82,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
                 height: 36,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
+                    colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
                   ),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -119,7 +119,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
                 child: IconButton(
                   icon: Icon(
                     isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    color: isDark ? const Color(0xFFF59E0B) : const Color(0xFF6366F1),
+                    color: isDark ? const Color(0xFFF59E0B) : const Color(0xFF2563EB),
                     size: 20,
                   ),
                   tooltip: 'Toggle Theme',
@@ -147,7 +147,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> {
                       )
                     : Icon(
                         Icons.refresh_rounded,
-                        color: isDark ? Colors.grey.shade300 : const Color(0xFF6366F1),
+                        color: isDark ? Colors.grey.shade300 : const Color(0xFF2563EB),
                         size: 20,
                       ),
                 tooltip: 'Refresh Current Page',

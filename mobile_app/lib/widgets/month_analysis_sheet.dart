@@ -56,25 +56,25 @@ class _MonthAnalysisSheetState extends State<MonthAnalysisSheet> {
   int _touchedIndex = -1;
 
   static const List<Color> _expensePalette = [
-    Color(0xFFEF4444), // Crisp Red
-    Color(0xFF8B5CF6), // Rich Violet
-    Color(0xFFDC2626), // Deep Crimson Red
-    Color(0xFF7C3AED), // Deep Violet
+    Color(0xFFDC2626), // Crisp Red
+    Color(0xFF2563EB), // Royal Blue
     Color(0xFFF87171), // Soft Coral Red
-    Color(0xFFA78BFA), // Light Lavender Violet
+    Color(0xFF0284C7), // Ocean Blue
+    Color(0xFFD97706), // Warm Amber
+    Color(0xFF60A5FA), // Sky Blue
     Color(0xFFB91C1C), // Dark Red
-    Color(0xFF6D28D9), // Royal Violet
+    Color(0xFF1E40AF), // Cobalt Blue
   ];
 
   static const List<Color> _incomePalette = [
-    Color(0xFF10B981), // Emerald Green
-    Color(0xFF8B5CF6), // Rich Violet
-    Color(0xFF059669), // Deep Green
-    Color(0xFF7C3AED), // Deep Violet
-    Color(0xFF34D399), // Soft Mint Green
-    Color(0xFFA78BFA), // Light Lavender Violet
-    Color(0xFF047857), // Forest Green
-    Color(0xFF6D28D9), // Royal Violet
+    Color(0xFF047857), // Emerald Green
+    Color(0xFF2563EB), // Royal Blue
+    Color(0xFF34D399), // Mint Green
+    Color(0xFF0284C7), // Ocean Blue
+    Color(0xFF0D9488), // Deep Teal
+    Color(0xFF60A5FA), // Sky Blue
+    Color(0xFF065F46), // Forest Green
+    Color(0xFF1E40AF), // Cobalt Blue
   ];
 
   @override
@@ -209,7 +209,7 @@ class _MonthAnalysisSheetState extends State<MonthAnalysisSheet> {
               gradient: LinearGradient(
                 colors: isExpenseView
                     ? (isDark
-                        ? [const Color(0xFF3B1D28), const Color(0xFF1E1B4B)]
+                        ? [const Color(0xFF3B1D28), const Color(0xFF172554)]
                         : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)])
                     : (isDark
                         ? [const Color(0xFF064E3B), const Color(0xFF0F172A)]

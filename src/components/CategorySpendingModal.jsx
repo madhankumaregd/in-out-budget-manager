@@ -125,7 +125,7 @@ const CategorySpendingModal = ({
             {!isCurrentMonth && (
               <button
                 onClick={handleCurrentMonth}
-                className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md mt-0.5"
+                className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5"
               >
                 Jump to Current Month
               </button>

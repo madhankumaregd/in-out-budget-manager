@@ -128,7 +128,7 @@ const AdminTrash = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-purple-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
       </div>
     );
   }
@@ -176,7 +176,7 @@ const AdminTrash = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search trash items..."
-            className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+            className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
           />
         </div>
         <div className="flex space-x-2">
@@ -186,7 +186,7 @@ const AdminTrash = () => {
               onClick={() => setFilter(f)}
               className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
                 filter === f
-                  ? "bg-purple-500/20 text-purple-300 border border-purple-500/20"
+                  ? "bg-blue-500/20 text-blue-300 border border-blue-500/20"
                   : "bg-white/5 text-gray-400 border border-white/5 hover:bg-white/10"
               }`}
             >
@@ -218,14 +218,14 @@ const AdminTrash = () => {
                     <div
                       className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                         item.itemType === "account"
-                          ? "bg-violet-500/20"
+                          ? "bg-blue-500/20"
                           : "bg-amber-500/20"
                       }`}
                     >
                       <ItemIcon
                         className={`w-5 h-5 ${
                           item.itemType === "account"
-                            ? "text-violet-400"
+                            ? "text-blue-400"
                             : "text-amber-400"
                         }`}
                       />

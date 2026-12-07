@@ -80,7 +80,7 @@ const AdminLayout = () => {
         {/* Logo */}
         <div className="p-6 border-b border-white/5">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/20">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -108,16 +108,16 @@ const AdminLayout = () => {
                   whileTap={{ scale: 0.98 }}
                   className={`flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
                     active
-                      ? "bg-gradient-to-r from-purple-500/20 to-indigo-500/10 text-purple-300 border border-purple-500/20"
+                      ? "bg-gradient-to-r from-blue-500/20 to-blue-500/10 text-blue-300 border border-blue-500/20"
                       : "text-gray-400 hover:text-gray-200 hover:bg-white/5"
                   }`}
                 >
                   <Icon
-                    className={`w-5 h-5 transition-colors ${active ? "text-purple-400" : "text-gray-500 group-hover:text-gray-300"}`}
+                    className={`w-5 h-5 transition-colors ${active ? "text-blue-400" : "text-gray-500 group-hover:text-gray-300"}`}
                   />
                   <span className="text-sm font-medium">{item.label}</span>
                   {active && (
-                    <ChevronRight className="w-4 h-4 ml-auto text-purple-400" />
+                    <ChevronRight className="w-4 h-4 ml-auto text-blue-400" />
                   )}
                 </motion.div>
               </Link>

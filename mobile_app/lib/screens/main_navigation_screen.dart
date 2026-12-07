@@ -37,16 +37,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   late final ValueNotifier<int> _tabIndexNotifier;
   late final ValueNotifier<bool> _lockCenterSwipeNotifier;
+  late final ValueNotifier<int> _transactionsReturnToPresentNotifier;
   late final PageController _pageController;
   final GlobalKey<ThemeExplosionEffectState> _explosionKey = GlobalKey();
   final GlobalKey<NavigatorState> _nestedNavKey = GlobalKey<NavigatorState>();
   String? _lastNotifEvalSig;
 
-  final List<Widget> _screens = const [
-    DashboardScreen(key: PageStorageKey('dashboard_screen_tab')),
-    TransactionsScreen(key: PageStorageKey('transactions_screen_tab')),
-    AccountsScreen(key: PageStorageKey('accounts_screen_tab')),
-  ];
+  late final List<Widget> _screens;
 
   @override
   void initState() {
@@ -54,7 +51,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _tabIndexNotifier = ValueNotifier<int>(widget.initialIndex);
     _lockCenterSwipeNotifier =
         ValueNotifier<bool>(widget.initialIndex == _transactionsTabIndex);
+    _transactionsReturnToPresentNotifier = ValueNotifier<int>(0);
     _pageController = PageController(initialPage: widget.initialIndex);
+    _screens = [
+      const DashboardScreen(key: PageStorageKey('dashboard_screen_tab')),
+      TransactionsScreen(
+        key: const PageStorageKey('transactions_screen_tab'),
+        presentMonthTrigger: _transactionsReturnToPresentNotifier,
+      ),
+      const AccountsScreen(key: PageStorageKey('accounts_screen_tab')),
+    ];
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       bool blocked = false;
@@ -73,6 +79,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void dispose() {
     _tabIndexNotifier.dispose();
     _lockCenterSwipeNotifier.dispose();
+    _transactionsReturnToPresentNotifier.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -88,6 +95,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // Dismiss any open modal sheet/dialog inside the content navigator
     _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
     final target = index.clamp(0, _screens.length - 1);
+    if (target == _transactionsTabIndex) {
+      _transactionsReturnToPresentNotifier.value++;
+    }
     if (_tabIndexNotifier.value != target) {
       _tabIndexNotifier.value = target;
     }
@@ -427,12 +437,8 @@ class _MainNavigationHomeScaffoldState
                           ? Icons.notifications_active_rounded
                           : Icons.notifications_none_rounded,
                       color: unreadNotifs > 0
-                          ? (isDark
-                              ? const Color(0xFFA78BFA)
-                              : AppColors.primaryViolet)
-                          : (isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B)),
+                          ? AppColors.accent(isDark)
+                          : AppColors.textHint(isDark),
                       size: 20,
                     ),
                     tooltip: 'Notifications',
@@ -478,10 +484,9 @@ class _MainNavigationHomeScaffoldState
                               vertical: 7,
                             ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryPurple.withValues(alpha: 0.12),
+                        color: AppColors.accentTint(isDark),
                         border: Border.all(
-                          color:
-                              AppColors.primaryPurple.withValues(alpha: 0.35),
+                          color: AppColors.accent(isDark).withValues(alpha: 0.35),
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -489,19 +494,19 @@ class _MainNavigationHomeScaffoldState
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.shield_outlined,
                             size: 16,
-                            color: AppColors.primaryPurple,
+                            color: AppColors.accent(isDark),
                           ),
                           if (!isCompactScreen) ...[
                             const SizedBox(width: 4),
-                            const Text(
+                            Text(
                               'Admin',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primaryPurple,
+                                color: AppColors.accent(isDark),
                               ),
                             ),
                           ],

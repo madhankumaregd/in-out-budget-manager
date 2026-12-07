@@ -49,7 +49,7 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
 - **Transactions & Unified Category Manager**:
   - Seamless horizontal month swipe navigation synchronized with the month header, search bar, type/account filters, custom date range picker, and monthly **Income vs. Expense Category Analysis** modal (`MonthAnalysisSheet` on Mobile).
   - **Single Unified & Editable Category List (Mobile & Web)**: Uses one unified category list everywhere (Income, Expense, Add/Edit modals) (`CategoryManagerDialog` / `CategoryField`). Adding or renaming any category automatically syncs the updated name across all matching active and trashed non-transfer Firestore transactions.
-  - **Smooth Swipe Navigation (Mobile)**: Swipe left/right on the bottom navigation bar (`SwipeableBottomNavBar` with live sliding highlight pill) or center of **Dashboard** / **Accounts** to animate smoothly between screens; center swipes inside **Transactions** remain dedicated to month navigation while bottom-bar swiping still switches tabs.
+  - **Smooth Swipe Navigation (Mobile)**: Swipe left/right on the bottom navigation bar (`SwipeableBottomNavBar` with live sliding highlight pill) or center of **Dashboard** / **Accounts** to animate smoothly between screens; center swipes inside **Transactions** remain dedicated to month navigation while bottom-bar swiping still switches tabs, and tapping **Transactions** in the bottom bar smoothly returns any past/future month view to the present month.
   - **Popup Ergonomics (Mobile)**: Below-box anchored dropdown lists (`AnchoredDropdownField`) and edit bottom sheets (`SwipeDismissBottomSheet`) that open at 80% height and smoothly glide to 100% when typing starts.
   - Pull-to-refresh server sync across Dashboard, Transactions, and Accounts.
 - **Notifications & Reminders**:
@@ -57,7 +57,7 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
   - High-legibility enlarged Android status-bar `₹` notification icon (`drawable-*/ic_notification.png`), plus offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), **Saturday 9:00 PM Weekly Summary**, and **7-Day Session Expiry alert** with Android & iOS `UNUserNotificationCenter` support.
 - **Humanized Typography, Adaptive Colors & Text Sizing (Mobile & Web)**:
   - Dual-font editorial hierarchy pairing **Plus Jakarta Sans** (headings & tabular currency figures) with **Inter** (body text, forms & dense lists).
-  - WCAG-checked Light & Dark palette with calm neutral surfaces, executive Net Worth hero card, tonal Income/Expense cards, distinct Sky-Blue Transfer indicators, and smooth radial Light / Dark / System theme burst (`ThemeExplosionEffect`).
+  - WCAG-checked Light & Dark palette with calm neutral surfaces, Royal Blue Total Balance hero card (Ocean Navy in dark mode), tonal Income/Expense cards, Ocean Teal Transfer indicators, blue app icons/notifications, and smooth radial Light / Dark / System theme burst (`ThemeExplosionEffect`).
   - Manual **Text Size** selector (`Compact 90%`, `Default 100%`, `Large 115%`, `Extra 130%`) inside **Accounts → Appearance & Text Size** (Mobile) and Web Accounts Profile settings.
   - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls (Logo/Home trigger, Notification Bell, Bottom Nav) clean and legible.
 

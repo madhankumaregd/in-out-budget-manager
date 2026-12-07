@@ -230,7 +230,7 @@ const Dashboard = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <Loader className="w-12 h-12 text-indigo-600 animate-spin" />
+        <Loader className="w-12 h-12 text-blue-600 animate-spin" />
       </div>
     );
   }
@@ -246,12 +246,12 @@ const Dashboard = () => {
         >
           <h1 className="text-2xl md:text-3xl font-bold font-display text-slate-900 tracking-tight">
             Welcome back,{" "}
-            <span className="text-indigo-600">
+            <span className="text-blue-600">
               {userProfile?.displayName || 'User'}!
             </span>
             {isAdmin && (
-              <span className="inline-flex items-center space-x-1 ml-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 align-middle">
-                <Shield className="w-3.5 h-3.5 text-indigo-600 mr-1" />
+              <span className="inline-flex items-center space-x-1 ml-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 align-middle">
+                <Shield className="w-3.5 h-3.5 text-blue-600 mr-1" />
                 Admin
               </span>
             )}
@@ -292,7 +292,7 @@ const Dashboard = () => {
               onClick={() =>
                 setStatsMonth(new Date(now.getFullYear(), now.getMonth(), 1))
               }
-              className="text-xs font-semibold text-violet-600 bg-violet-50 hover:bg-violet-100 px-3 py-1 rounded-lg transition"
+              className="text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-lg transition"
             >
               Jump to Current Month
             </button>
@@ -322,18 +322,18 @@ const Dashboard = () => {
             whileHover={{ scale: 1.015, y: -2 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("accounts")}
-            className="bg-gradient-to-br from-slate-900 to-indigo-950 rounded-2xl border border-slate-800 shadow-md p-5 md:p-6 text-white cursor-pointer hover:shadow-lg transition-all"
+            className="bg-gradient-to-br from-blue-700 to-blue-600 rounded-2xl border border-blue-700 shadow-md p-5 md:p-6 text-white cursor-pointer hover:shadow-lg transition-all"
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
                 <Wallet className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xs md:text-sm font-semibold text-slate-300">Total Balance</span>
+              <span className="text-xs md:text-sm font-semibold text-blue-100">Total Balance</span>
             </div>
             <p className="text-3xl md:text-4xl font-extrabold font-display tabular-nums tracking-tight">
               {currencySymbol}{totalBalance.toLocaleString('en-IN')}
             </p>
-            <p className="text-xs md:text-sm text-slate-300 mt-1.5">Across {accounts.length} accounts</p>
+            <p className="text-xs md:text-sm text-blue-100 mt-1.5">Across {accounts.length} accounts</p>
           </motion.div>
 
           <motion.div
@@ -510,7 +510,7 @@ const Dashboard = () => {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowAddAccount(true)}
-              className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:shadow-lg transition-all"
+              className="bg-gradient-to-r from-blue-500 to-blue-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:shadow-lg transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Add Account</span>
@@ -535,11 +535,11 @@ const Dashboard = () => {
                       <h3 className="font-bold text-lg text-gray-800">{account.name}</h3>
                       <p className="text-sm text-gray-500 capitalize">{account.type}</p>
                     </div>
-                    <div className="w-10 h-10 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-full flex items-center justify-center">
-                      <Wallet className="w-5 h-5 text-indigo-600" />
+                    <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-blue-100 rounded-full flex items-center justify-center">
+                      <Wallet className="w-5 h-5 text-blue-600" />
                     </div>
                   </div>
-                  <p className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                  <p className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
                     {currencySymbol}{account.balance?.toLocaleString('en-IN') || '0'}
                   </p>
                 </motion.div>

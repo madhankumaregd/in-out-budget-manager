@@ -200,7 +200,7 @@ const AdminSettings = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-purple-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
       </div>
     );
   }
@@ -221,11 +221,11 @@ const AdminSettings = () => {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-br from-white/[0.05] to-purple-500/[0.03] backdrop-blur-xl border border-purple-500/20 rounded-3xl p-6 sm:p-7 shadow-xl"
+        className="bg-gradient-to-br from-white/[0.05] to-blue-500/[0.03] backdrop-blur-xl border border-blue-500/20 rounded-3xl p-6 sm:p-7 shadow-xl"
       >
         <div className="flex items-center space-x-3 mb-6 pb-4 border-b border-white/5">
-          <div className="w-11 h-11 bg-gradient-to-br from-purple-500/20 to-indigo-500/20 rounded-2xl flex items-center justify-center border border-purple-500/30 shadow-inner">
-            <Shield className="w-5 h-5 text-purple-400" />
+          <div className="w-11 h-11 bg-gradient-to-br from-blue-500/20 to-blue-500/20 rounded-2xl flex items-center justify-center border border-blue-500/30 shadow-inner">
+            <Shield className="w-5 h-5 text-blue-400" />
           </div>
           <div>
             <h2 className="text-xl font-bold text-white">
@@ -240,7 +240,7 @@ const AdminSettings = () => {
         {/* Current Admin Status Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
           <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
-            <div className="flex items-center space-x-2 text-xs font-semibold text-purple-300 mb-1">
+            <div className="flex items-center space-x-2 text-xs font-semibold text-blue-300 mb-1">
               <Crown className="w-4 h-4 text-amber-400" />
               <span>PRIMARY ADMINISTRATOR</span>
             </div>
@@ -264,7 +264,7 @@ const AdminSettings = () => {
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                 isPrimaryAdmin
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                  : "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                  : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
               }`}>
                 {isPrimaryAdmin ? "Primary Owner" : "Delegated Administrator"}
               </span>
@@ -290,7 +290,7 @@ const AdminSettings = () => {
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                         isEmailPrimary
                           ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                          : "bg-purple-500/20 text-purple-400"
+                          : "bg-blue-500/20 text-blue-400"
                       }`}
                     >
                       {isEmailPrimary ? (
@@ -330,7 +330,7 @@ const AdminSettings = () => {
         {/* ── Feature 1: Add a New Admin ── */}
         <div className="p-4 bg-white/5 rounded-2xl border border-white/5 mb-6">
           <h3 className="text-sm font-bold text-white mb-1 flex items-center space-x-2">
-            <UserPlus className="w-4 h-4 text-purple-400" />
+            <UserPlus className="w-4 h-4 text-blue-400" />
             <span>Add a New Admin</span>
           </h3>
           <p className="text-xs text-gray-400 mb-3">
@@ -345,14 +345,14 @@ const AdminSettings = () => {
                 value={newAdminInput}
                 onChange={(e) => setNewAdminInput(e.target.value)}
                 placeholder="Enter email (e.g. colleague@gmail.com) or User ID..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-white placeholder:text-gray-500 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-white placeholder:text-gray-500 text-sm focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20"
                 required
               />
             </div>
             <button
               type="submit"
               disabled={addingAdmin || !newAdminInput.trim()}
-              className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-sm font-semibold transition shadow-md shadow-purple-600/30 disabled:opacity-50 flex items-center justify-center space-x-2 shrink-0"
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition shadow-md shadow-blue-600/30 disabled:opacity-50 flex items-center justify-center space-x-2 shrink-0"
             >
               {addingAdmin ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />
@@ -375,8 +375,8 @@ const AdminSettings = () => {
         className="bg-white/[0.03] backdrop-blur-xl border border-white/5 rounded-2xl p-6"
       >
         <div className="flex items-center space-x-3 mb-6">
-          <div className="w-10 h-10 bg-purple-500/20 rounded-xl flex items-center justify-center">
-            <Settings className="w-5 h-5 text-purple-400" />
+          <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+            <Settings className="w-5 h-5 text-blue-400" />
           </div>
           <div>
             <h2 className="text-lg font-semibold text-white">Application Settings</h2>
@@ -393,7 +393,7 @@ const AdminSettings = () => {
               type="text"
               value={appName}
               onChange={(e) => setAppName(e.target.value)}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
             />
           </div>
           <div>
@@ -405,7 +405,7 @@ const AdminSettings = () => {
               value={appVersion}
               onChange={(e) => setAppVersion(e.target.value)}
               placeholder="e.g. 1.0.0"
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20 transition-all"
+              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
             />
           </div>
           <div className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/5">
@@ -435,7 +435,7 @@ const AdminSettings = () => {
             whileTap={{ scale: 0.99 }}
             onClick={handleSaveSettings}
             disabled={saving}
-            className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-purple-500 hover:to-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
+            className="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white font-semibold rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
           >
             {saving ? (
               <RefreshCw className="w-5 h-5 animate-spin" />
@@ -552,7 +552,7 @@ const AdminSettings = () => {
             whileTap={{ scale: 0.99 }}
             type="submit"
             disabled={changingPass || !currentPass || !newPass || newPass !== confirmPass}
-            className="w-full py-3 bg-gradient-to-r from-violet-600 to-purple-600 text-white font-semibold rounded-xl hover:from-violet-500 hover:to-purple-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+            className="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white font-semibold rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
           >
             {changingPass ? (
               <RefreshCw className="w-5 h-5 animate-spin" />

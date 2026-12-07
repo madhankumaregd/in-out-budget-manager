@@ -1,12 +1,12 @@
 export const CATEGORY_CHART_COLORS = [
   "#EF4444",
-  "#8B5CF6",
+  "#2563EB",
   "#DC2626",
-  "#7C3AED",
+  "#1D4ED8",
   "#F87171",
-  "#A78BFA",
+  "#60A5FA",
   "#B91C1C",
-  "#6D28D9",
+  "#1E40AF",
 ];
 
 /**

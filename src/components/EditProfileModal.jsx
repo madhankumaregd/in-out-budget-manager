@@ -100,7 +100,7 @@ const EditProfileModal = ({ initialProfile, fallbackEmail, onClose, onSave }) =>
                 value={form.displayName}
                 onChange={(e) => setForm({ ...form, displayName: e.target.value })}
                 placeholder="Your full name"
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
                 required
               />
             </div>
@@ -132,7 +132,7 @@ const EditProfileModal = ({ initialProfile, fallbackEmail, onClose, onSave }) =>
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 placeholder="+919876543210"
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
               />
             </div>
           </div>
@@ -146,7 +146,7 @@ const EditProfileModal = ({ initialProfile, fallbackEmail, onClose, onSave }) =>
               <select
                 value={form.currency}
                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
               >
                 <option value="INR">Indian Rupee (₹)</option>
                 <option value="USD">US Dollar ($)</option>
@@ -168,7 +168,7 @@ const EditProfileModal = ({ initialProfile, fallbackEmail, onClose, onSave }) =>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-purple-600 hover:opacity-95 rounded-xl transition flex items-center justify-center space-x-2 shadow-xs disabled:opacity-60"
+              className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-600 hover:opacity-95 rounded-xl transition flex items-center justify-center space-x-2 shadow-xs disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? "Saving..." : "Save Changes"}</span>

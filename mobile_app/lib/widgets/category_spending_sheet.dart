@@ -15,14 +15,14 @@ class CategorySpendingSheet extends StatefulWidget {
   final DateTime? initialMonth;
 
   static const List<Color> chartPalette = [
-    Color(0xFFEF4444), // Crimson Red
-    Color(0xFF8B5CF6), // Royal Violet
-    Color(0xFFDC2626), // Deep Red
-    Color(0xFF7C3AED), // Deep Violet
-    Color(0xFFF87171), // Soft Coral Red
-    Color(0xFFA78BFA), // Lavender Violet
-    Color(0xFFB91C1C), // Rich Dark Red
-    Color(0xFF6D28D9), // Royal Deep Violet
+    Color(0xFFDC2626), // Crimson Red
+    Color(0xFF2563EB), // Royal Blue
+    Color(0xFFF87171), // Coral Red
+    Color(0xFF0284C7), // Ocean Blue
+    Color(0xFFD97706), // Warm Amber
+    Color(0xFF60A5FA), // Sky Blue
+    Color(0xFF0D9488), // Deep Teal
+    Color(0xFF1E40AF), // Cobalt Blue
   ];
 
   const CategorySpendingSheet({
@@ -283,7 +283,7 @@ class _CategorySpendingSheetState extends State<CategorySpendingSheet> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isDark
-                      ? [const Color(0xFF3B1D28), const Color(0xFF1E1B4B)]
+                      ? [const Color(0xFF2C161D), const Color(0xFF172554)]
                       : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
                 ),
                 borderRadius: BorderRadius.circular(16),

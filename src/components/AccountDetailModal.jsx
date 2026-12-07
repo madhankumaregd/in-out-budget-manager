@@ -26,9 +26,9 @@ import {
 import { getAccountBalanceHistory, isInitialBalanceTx } from "../utils/budgetHelpers";
 
 const AccountIcon = ({ type }) => {
-  if (type === "bank") return <Building className="w-6 h-6 text-violet-600" />;
-  if (type === "credit_card") return <CreditCard className="w-6 h-6 text-violet-600" />;
-  return <Wallet className="w-6 h-6 text-violet-600" />;
+  if (type === "bank") return <Building className="w-6 h-6 text-blue-600" />;
+  if (type === "credit_card") return <CreditCard className="w-6 h-6 text-blue-600" />;
+  return <Wallet className="w-6 h-6 text-blue-600" />;
 };
 
 const AccountDetailModal = ({
@@ -145,7 +145,7 @@ const AccountDetailModal = ({
         {/* Modal Header */}
         <div className="flex items-start justify-between pb-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-2xl flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-100 rounded-2xl flex items-center justify-center shrink-0">
               <AccountIcon type={account.type} />
             </div>
             <div>
@@ -170,12 +170,12 @@ const AccountDetailModal = ({
         </div>
 
         {/* Account Value & Action Buttons */}
-        <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-gray-50 via-violet-50/20 to-gray-50 -mx-5 sm:-mx-6 px-5 sm:px-6 border-b border-gray-100">
+        <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-gray-50 via-blue-50/20 to-gray-50 -mx-5 sm:-mx-6 px-5 sm:px-6 border-b border-gray-100">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Current Account Balance
             </span>
-            <p className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+            <p className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
               {currencySymbol}
               {account.balance?.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
@@ -191,7 +191,7 @@ const AccountDetailModal = ({
                     onClose();
                     onEdit(account.id);
                   }}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl transition border border-violet-200"
+                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition border border-blue-200"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                   Edit Account
@@ -229,7 +229,7 @@ const AccountDetailModal = ({
             {!isCurrentMonth && (
               <button
                 onClick={jumpToCurrentMonth}
-                className="text-[10px] font-semibold text-violet-600 hover:text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md mt-0.5"
+                className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5"
               >
                 Jump to Current Month
               </button>
@@ -289,7 +289,7 @@ const AccountDetailModal = ({
         <div className="py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-purple-600" />
+              <TrendingUp className="w-4 h-4 text-blue-600" />
               Balance Trend ({format(selectedMonth, "MMM yyyy")})
             </h4>
             <span className="text-[11px] text-gray-400 font-medium">
@@ -330,7 +330,7 @@ const AccountDetailModal = ({
                     "Balance",
                   ]}
                   contentStyle={{
-                    backgroundColor: "#1e1b4b",
+                    backgroundColor: "#0f172a",
                     borderRadius: "10px",
                     border: "none",
                     color: "#fff",
@@ -340,9 +340,9 @@ const AccountDetailModal = ({
                 <Line
                   type="monotone"
                   dataKey="balance"
-                  stroke="#8B5CF6"
+                  stroke="#2563EB"
                   strokeWidth={2.5}
-                  dot={{ r: 3, fill: "#8B5CF6" }}
+                  dot={{ r: 3, fill: "#2563EB" }}
                   activeDot={{ r: 6 }}
                 />
               </LineChart>
@@ -354,7 +354,7 @@ const AccountDetailModal = ({
         <div className="pt-4">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-violet-600" />
+              <Clock className="w-4 h-4 text-blue-600" />
               Recent Transactions ({monthTransactions.length})
             </h4>
             <span className="text-xs text-gray-400">
