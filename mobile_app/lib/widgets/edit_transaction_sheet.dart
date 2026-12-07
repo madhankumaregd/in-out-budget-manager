@@ -148,7 +148,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     final profile = context.watch<AuthProvider>().userProfile;
     final categories = _type == 'transfer'
         ? <String>['Transfer']
-        : UserProfileModel.getCategoriesForType(_type, profile);
+        : UserProfileModel.getCategories(profile);
     if (_type != 'transfer' &&
         _category.isNotEmpty &&
         _category != 'Transfer' &&
@@ -497,10 +497,10 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
             if (type == 'transfer') {
               _category = 'Transfer';
             } else {
-              _category = UserProfileModel.getCategoriesForType(
-                type,
-                profile,
-              ).first;
+              final available = UserProfileModel.getCategories(profile);
+              if (_category == 'Transfer' || !available.contains(_category)) {
+                _category = available.first;
+              }
             }
           });
         },

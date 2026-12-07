@@ -566,7 +566,7 @@ const Dashboard = () => {
             onCategoriesSynced={(oldName, newName) => {
               setTransactions((prev) =>
                 prev.map((t) =>
-                  t.type === "income" && t.category === oldName
+                  t.type !== "transfer" && t.category === oldName
                     ? { ...t, category: newName }
                     : t
                 )
@@ -583,7 +583,7 @@ const Dashboard = () => {
             onCategoriesSynced={(oldName, newName) => {
               setTransactions((prev) =>
                 prev.map((t) =>
-                  t.type === "expense" && t.category === oldName
+                  t.type !== "transfer" && t.category === oldName
                     ? { ...t, category: newName }
                     : t
                 )

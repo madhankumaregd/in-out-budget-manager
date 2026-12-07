@@ -4,15 +4,11 @@ class AppConstants {
   static const String defaultPrimaryAdmin = 'egdmadhankumar@gmail.com';
   static const String primaryAdminEmail = 'egdmadhankumar@gmail.com';
 
-  static const List<String> incomeCategories = [
+  static const List<String> allCategories = [
     'Salary',
     'Freelance',
     'Investment',
     'Gift',
-    'Other',
-  ];
-
-  static const List<String> expenseCategories = [
     'Food',
     'Transport',
     'Entertainment',
@@ -22,6 +18,10 @@ class AppConstants {
     'Education',
     'Other',
   ];
+
+  // Unified aliases preserved for backward-compatible references
+  static const List<String> incomeCategories = allCategories;
+  static const List<String> expenseCategories = allCategories;
 
   static const List<Map<String, String>> accountTypes = [
     {'id': 'bank', 'label': 'Bank Account'},

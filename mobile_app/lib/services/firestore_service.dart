@@ -110,23 +110,20 @@ class FirestoreService {
     return clean;
   }
 
-  Future<void> addCustomCategory(String userId, String category, String type) async {
+  Future<void> addCustomCategory(
+    String userId,
+    String category, [
+    String type = 'expense',
+  ]) async {
     final clean = _sanitizeCategoryName(category);
-    final isIncome = type == 'income';
-    final customField =
-        isIncome ? 'customIncomeCategories' : 'customExpenseCategories';
-    final hiddenField =
-        isIncome ? 'hiddenIncomeCategories' : 'hiddenExpenseCategories';
-    final defaults = isIncome
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
-
     final Map<String, dynamic> payload = {
-      hiddenField: FieldValue.arrayRemove([clean]),
+      'hiddenCategories': FieldValue.arrayRemove([clean]),
+      'hiddenIncomeCategories': FieldValue.arrayRemove([clean]),
+      'hiddenExpenseCategories': FieldValue.arrayRemove([clean]),
       'updatedAt': Timestamp.now(),
     };
-    if (!defaults.contains(clean)) {
-      payload[customField] = FieldValue.arrayUnion([clean]);
+    if (!AppConstants.allCategories.contains(clean)) {
+      payload['customCategories'] = FieldValue.arrayUnion([clean]);
     }
     await _firestore
         .collection('users')
@@ -134,11 +131,11 @@ class FirestoreService {
         .set(payload, SetOptions(merge: true));
   }
 
-  /// Renames an existing [oldCategory] to [newCategory] for [type] ('income' | 'expense')
-  /// and propagates the updated category name across matching user transactions and trash items.
+  /// Renames an existing [oldCategory] to [newCategory] in the unified category list
+  /// and propagates the updated category name across all matching user transactions and trash items.
   Future<int> renameCategory({
+    String type = 'expense',
     required String userId,
-    required String type,
     required String oldCategory,
     required String newCategory,
   }) async {
@@ -146,30 +143,39 @@ class FirestoreService {
     final cleanNew = _sanitizeCategoryName(newCategory);
     if (cleanOld.isEmpty || cleanOld == cleanNew) return 0;
 
-    final isIncome = type == 'income';
-    final customField =
-        isIncome ? 'customIncomeCategories' : 'customExpenseCategories';
-    final hiddenField =
-        isIncome ? 'hiddenIncomeCategories' : 'hiddenExpenseCategories';
-    final defaults = isIncome
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
-
     final userRef = _firestore.collection('users').doc(userId);
     final userSnap = await userRef.get();
     final userData = userSnap.data() ?? {};
 
-    final currentCustom = (userData[customField] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
-    final currentHidden = (userData[hiddenField] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
+    List<String> mergeFieldLists(List<String> keys) {
+      final seen = <String>{};
+      final merged = <String>[];
+      for (final key in keys) {
+        final raw = userData[key] as List<dynamic>?;
+        if (raw == null) continue;
+        for (final item in raw) {
+          final val = item.toString().trim();
+          if (val.isNotEmpty && seen.add(val)) {
+            merged.add(val);
+          }
+        }
+      }
+      return merged;
+    }
+
+    final currentCustom = mergeFieldLists([
+      'customCategories',
+      'customIncomeCategories',
+      'customExpenseCategories',
+    ]);
+    final currentHidden = mergeFieldLists([
+      'hiddenCategories',
+      'hiddenIncomeCategories',
+      'hiddenExpenseCategories',
+    ]);
 
     final updatedLists = UserProfileModel.computeRenamedCategoryLists(
-      defaultCategories: defaults,
+      defaultCategories: AppConstants.allCategories,
       currentCustom: currentCustom,
       currentHidden: currentHidden,
       oldName: cleanOld,
@@ -177,28 +183,38 @@ class FirestoreService {
     );
 
     await userRef.set({
-      customField: updatedLists.custom,
-      hiddenField: updatedLists.hidden,
+      'customCategories': updatedLists.custom,
+      'hiddenCategories': updatedLists.hidden,
+      'customIncomeCategories': <String>[],
+      'customExpenseCategories': <String>[],
+      'hiddenIncomeCategories': <String>[],
+      'hiddenExpenseCategories': <String>[],
       'updatedAt': Timestamp.now(),
     }, SetOptions(merge: true));
 
-    // Propagate rename to active transactions of this type
+    // Propagate rename across all non-transfer transactions (both income and expense)
     final txSnap = await userRef
         .collection('transactions')
         .where('category', isEqualTo: cleanOld)
         .get();
     final matchingTxs = txSnap.docs
-        .where((doc) => (doc.data()['type'] as String? ?? '') == type)
+        .where((doc) => (doc.data()['type'] as String? ?? '') != 'transfer')
         .toList();
 
     // Propagate rename to matching soft-deleted transactions in user's trash
     final trashSnap = await userRef
         .collection('trash')
-        .where('category', isEqualTo: cleanOld)
+        .where('itemType', isEqualTo: 'transaction')
         .get();
     final matchingTrash = trashSnap.docs.where((doc) {
       final d = doc.data();
-      return d['itemType'] == 'transaction' && d['type'] == type;
+      if ((d['type'] as String? ?? '') == 'transfer') return false;
+      final topCat = (d['category'] as String? ?? '').trim();
+      final innerCat = d['data'] is Map<String, dynamic>
+          ? ((d['data'] as Map<String, dynamic>)['category'] as String? ?? '')
+              .trim()
+          : '';
+      return topCat == cleanOld || innerCat == cleanOld;
     }).toList();
 
     final updates = <({DocumentReference ref, Map<String, dynamic> data})>[];

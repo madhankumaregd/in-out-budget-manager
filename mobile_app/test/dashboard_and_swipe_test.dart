@@ -22,6 +22,7 @@ import 'package:mobile_app/widgets/dashboard_detail_sheet.dart';
 import 'package:mobile_app/widgets/edit_profile_sheet.dart';
 import 'package:mobile_app/widgets/month_swipe_container.dart';
 import 'package:mobile_app/widgets/swipe_dismiss_bottom_sheet.dart';
+import 'package:mobile_app/widgets/swipeable_nav_bar.dart';
 
 void main() {
   group('Initial Balance Exclusion', () {
@@ -741,6 +742,32 @@ void main() {
       expect(step3.hidden, isNot(contains('Food')));
       expect(step3.custom, isNot(contains('Restaurants')));
     });
+
+    test('uses one single unified category list across income and expense', () {
+      expect(AppConstants.incomeCategories, equals(AppConstants.allCategories));
+      expect(AppConstants.expenseCategories, equals(AppConstants.allCategories));
+
+      final profile = UserProfileModel(
+        id: 'u2',
+        email: 'unified@b.com',
+        displayName: 'Unified',
+        customCategories: const ['Side Hustle'],
+        hiddenCategories: const ['Gift'],
+        customIncomeCategories: const ['Dividends'],
+        customExpenseCategories: const ['Groceries'],
+        hiddenExpenseCategories: const ['Bills'],
+      );
+
+      final unified = UserProfileModel.getCategories(profile);
+      final forIncome = UserProfileModel.getCategoriesForType('income', profile);
+      final forExpense = UserProfileModel.getCategoriesForType('expense', profile);
+
+      expect(forIncome, equals(unified));
+      expect(forExpense, equals(unified));
+      expect(unified, containsAll(['Salary', 'Food', 'Side Hustle', 'Dividends', 'Groceries']));
+      expect(unified, isNot(contains('Gift')));
+      expect(unified, isNot(contains('Bills')));
+    });
   });
 
   group('7-Day Continuous Inactivity Session Expiry', () {
@@ -898,6 +925,182 @@ void main() {
       expect(find.text('Unlock App'), findsOneWidget);
       expect(find.textContaining('cancelled'), findsOneWidget);
     });
+  });
+
+  group('SwipeableBottomNavBar and Center Screen Swiping', () {
+    Widget buildHarness({
+      required PageController outerController,
+      required PageController monthController,
+      required ValueNotifier<int> tabNotifier,
+      required ValueNotifier<bool> lockNotifier,
+    }) {
+      const navItems = [
+        NavTabItem(icon: Icons.dashboard_rounded, label: 'Dashboard'),
+        NavTabItem(icon: Icons.history_rounded, label: 'Transactions'),
+        NavTabItem(icon: Icons.account_balance_wallet_rounded, label: 'Accounts'),
+      ];
+
+      void handleTab(int index) {
+        final target = index.clamp(0, 2);
+        tabNotifier.value = target;
+        if (outerController.hasClients) {
+          outerController
+              .animateToPage(
+                target,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              )
+              .whenComplete(() {
+                lockNotifier.value = target == 1;
+              });
+        } else {
+          lockNotifier.value = target == 1;
+        }
+      }
+
+      return MaterialApp(
+        home: Scaffold(
+          body: SwipeableTabPageView(
+            pageController: outerController,
+            tabIndexNotifier: tabNotifier,
+            lockCenterSwipeNotifier: lockNotifier,
+            keepAlive: false,
+            screens: [
+              const Center(key: ValueKey('center_dashboard'), child: Text('Page Dashboard')),
+              Center(
+                key: const ValueKey('center_transactions'),
+                child: SizedBox(
+                  height: 300,
+                  child: PageView.builder(
+                    key: const ValueKey('inner_month_page_view'),
+                    controller: monthController,
+                    itemCount: 12,
+                    itemBuilder: (_, idx) => Center(child: Text('Month $idx')),
+                  ),
+                ),
+              ),
+              const Center(key: ValueKey('center_accounts'), child: Text('Page Accounts')),
+            ],
+          ),
+          bottomNavigationBar: SwipeableBottomNavBar(
+            pageController: outerController,
+            tabIndexNotifier: tabNotifier,
+            items: navItems,
+            isDark: false,
+            onTabTapped: handleTab,
+            onHorizontalDragSettled: (settled) {
+              lockNotifier.value = settled == 1;
+            },
+          ),
+        ),
+      );
+    }
+
+    testWidgets(
+      'bottom nav swipes right-to-left & left-to-right slide screen and highlight pill, while Transactions center swipe only changes months',
+      (WidgetTester tester) async {
+        final outerController = PageController(initialPage: 0);
+        final monthController = PageController(initialPage: 5);
+        final tabNotifier = ValueNotifier<int>(0);
+        final lockNotifier = ValueNotifier<bool>(false);
+        addTearDown(() {
+          outerController.dispose();
+          monthController.dispose();
+          tabNotifier.dispose();
+          lockNotifier.dispose();
+        });
+
+        await tester.pumpWidget(
+          buildHarness(
+            outerController: outerController,
+            monthController: monthController,
+            tabNotifier: tabNotifier,
+            lockNotifier: lockNotifier,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tabNotifier.value, 0);
+        expect(find.text('Page Dashboard'), findsOneWidget);
+        final pillTab0Left = tester
+            .getTopLeft(find.byKey(const ValueKey('bottom_nav_active_pill')))
+            .dx;
+
+        // 1. Center swipe right-to-left on Dashboard -> moves to Transactions (tab 1)
+        await tester.fling(
+          find.byKey(const ValueKey('main_tab_page_view')),
+          const Offset(-250, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 1);
+        expect(lockNotifier.value, isTrue);
+        expect(find.text('Month 5'), findsOneWidget);
+        final pillTab1Left = tester
+            .getTopLeft(find.byKey(const ValueKey('bottom_nav_active_pill')))
+            .dx;
+        expect(pillTab1Left, greaterThan(pillTab0Left));
+
+        // 2. Center swipe on Transactions ONLY changes month (stays on tab 1!)
+        await tester.fling(
+          find.byKey(const ValueKey('inner_month_page_view')),
+          const Offset(-250, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 1);
+        expect(find.text('Month 6'), findsOneWidget);
+
+        await tester.fling(
+          find.byKey(const ValueKey('inner_month_page_view')),
+          const Offset(250, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 1);
+        expect(find.text('Month 5'), findsOneWidget);
+
+        // 3. Bottom nav swipe right-to-left from Transactions -> Accounts (tab 2)
+        await tester.fling(
+          find.byKey(const ValueKey('bottom_nav_swipe_detector')),
+          const Offset(-160, 0),
+          800,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 2);
+        expect(lockNotifier.value, isFalse);
+        expect(find.text('Page Accounts'), findsOneWidget);
+        final pillTab2Left = tester
+            .getTopLeft(find.byKey(const ValueKey('bottom_nav_active_pill')))
+            .dx;
+        expect(pillTab2Left, greaterThan(pillTab1Left));
+
+        // 4. Center swipe left-to-right on Accounts -> moves back to Transactions (tab 1)
+        await tester.fling(
+          find.byKey(const ValueKey('main_tab_page_view')),
+          const Offset(250, 0),
+          900,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 1);
+        expect(lockNotifier.value, isTrue);
+
+        // 5. Bottom nav swipe left-to-right from Transactions -> Dashboard (tab 0)
+        await tester.fling(
+          find.byKey(const ValueKey('bottom_nav_swipe_detector')),
+          const Offset(160, 0),
+          800,
+        );
+        await tester.pumpAndSettle();
+        expect(tabNotifier.value, 0);
+        expect(lockNotifier.value, isFalse);
+        expect(find.text('Page Dashboard'), findsOneWidget);
+        final pillReturnedLeft = tester
+            .getTopLeft(find.byKey(const ValueKey('bottom_nav_active_pill')))
+            .dx;
+        expect(pillReturnedLeft, closeTo(pillTab0Left, 0.5));
+      },
+    );
   });
 }
 

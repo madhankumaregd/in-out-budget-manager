@@ -46,9 +46,10 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
 - **Multi-Account & Transfer Engine**:
   - Supports **Bank Account**, **Savings Account**, **Credit Card**, **Cash Wallet**, **Investment**, and **Other** account types.
   - Atomic Firestore **Transfers** (and multi-account split transfers on Web), overdraft prevention, daily right-aligned account balance trend graphs, edit/delete (soft-delete to Trash), and zero-balance deletion guard.
-- **Transactions & Category Manager**:
+- **Transactions & Unified Category Manager**:
   - Seamless horizontal month swipe navigation synchronized with the month header, search bar, type/account filters, custom date range picker, and monthly **Income vs. Expense Category Analysis** modal (`MonthAnalysisSheet` on Mobile).
-  - **Custom & Editable Categories (Mobile & Web)**: Create new categories or rename any existing default/custom Income or Expense category (`CategoryManagerDialog` / `CategoryField`), automatically syncing the updated category across all matching active and trashed Firestore transactions.
+  - **Single Unified & Editable Category List (Mobile & Web)**: Uses one unified category list everywhere (Income, Expense, Add/Edit modals) (`CategoryManagerDialog` / `CategoryField`). Adding or renaming any category automatically syncs the updated name across all matching active and trashed non-transfer Firestore transactions.
+  - **Smooth Swipe Navigation (Mobile)**: Swipe left/right on the bottom navigation bar (`SwipeableBottomNavBar` with live sliding highlight pill) or center of **Dashboard** / **Accounts** to animate smoothly between screens; center swipes inside **Transactions** remain dedicated to month navigation while bottom-bar swiping still switches tabs.
   - **Popup Ergonomics (Mobile)**: Below-box anchored dropdown lists (`AnchoredDropdownField`) and edit bottom sheets (`SwipeDismissBottomSheet`) that open at 80% height and smoothly glide to 100% when typing starts.
   - Pull-to-refresh server sync across Dashboard, Transactions, and Accounts.
 - **Notifications & Reminders**:

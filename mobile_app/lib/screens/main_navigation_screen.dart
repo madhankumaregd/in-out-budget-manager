@@ -14,6 +14,7 @@ import '../services/notification_service.dart';
 import '../widgets/add_transaction_sheet.dart';
 import '../widgets/circular_theme_explosion.dart';
 import '../widgets/notification_sheet.dart';
+import '../widgets/swipeable_nav_bar.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'transactions/transactions_screen.dart';
 import 'accounts/accounts_screen.dart';
@@ -27,7 +28,16 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  static const int _transactionsTabIndex = 1;
+  static const List<NavTabItem> _navItems = [
+    NavTabItem(icon: Icons.dashboard_rounded, label: 'Dashboard'),
+    NavTabItem(icon: Icons.history_rounded, label: 'Transactions'),
+    NavTabItem(icon: Icons.account_balance_wallet_rounded, label: 'Accounts'),
+  ];
+
   late final ValueNotifier<int> _tabIndexNotifier;
+  late final ValueNotifier<bool> _lockCenterSwipeNotifier;
+  late final PageController _pageController;
   final GlobalKey<ThemeExplosionEffectState> _explosionKey = GlobalKey();
   final GlobalKey<NavigatorState> _nestedNavKey = GlobalKey<NavigatorState>();
   String? _lastNotifEvalSig;
@@ -42,6 +52,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _tabIndexNotifier = ValueNotifier<int>(widget.initialIndex);
+    _lockCenterSwipeNotifier =
+        ValueNotifier<bool>(widget.initialIndex == _transactionsTabIndex);
+    _pageController = PageController(initialPage: widget.initialIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       bool blocked = false;
@@ -59,14 +72,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void dispose() {
     _tabIndexNotifier.dispose();
+    _lockCenterSwipeNotifier.dispose();
+    _pageController.dispose();
     super.dispose();
+  }
+
+  void _syncLockStateForPage(int settledPage) {
+    final shouldLock = settledPage == _transactionsTabIndex;
+    if (_lockCenterSwipeNotifier.value != shouldLock) {
+      _lockCenterSwipeNotifier.value = shouldLock;
+    }
   }
 
   void _onTabTapped(int index) {
     // Dismiss any open modal sheet/dialog inside the content navigator
     _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
-    if (_tabIndexNotifier.value != index) {
-      _tabIndexNotifier.value = index;
+    final target = index.clamp(0, _screens.length - 1);
+    if (_tabIndexNotifier.value != target) {
+      _tabIndexNotifier.value = target;
+    }
+    if (_pageController.hasClients) {
+      _pageController
+          .animateToPage(
+            target,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted) return;
+            final settled = (_pageController.hasClients &&
+                    _pageController.position.hasContentDimensions &&
+                    _pageController.page != null
+                ? _pageController.page!
+                : target.toDouble())
+                .round()
+                .clamp(0, _screens.length - 1);
+            _syncLockStateForPage(settled);
+          });
+    } else {
+      _syncLockStateForPage(target);
     }
   }
 
@@ -97,8 +141,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       }
     }
 
-    // Pure white in light mode, deep black in dark mode for seamless status bar integration
-    final barBgColor = isDark ? Colors.black : Colors.white;
     final scaffoldBgColor = Theme.of(context).scaffoldBackgroundColor;
 
     return ThemeExplosionEffect(
@@ -113,7 +155,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             return;
           }
           if (_tabIndexNotifier.value != 0) {
-            _tabIndexNotifier.value = 0;
+            _onTabTapped(0);
             return;
           }
           if (!kIsWeb && !Platform.isIOS) {
@@ -132,100 +174,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 pageBuilder: (_, _, _) => _MainNavigationHomeScaffold(
                   explosionKey: _explosionKey,
                   tabIndexNotifier: _tabIndexNotifier,
+                  lockCenterSwipeNotifier: _lockCenterSwipeNotifier,
+                  pageController: _pageController,
                   screens: _screens,
                   onTabTapped: _onTabTapped,
                 ),
               );
             },
           ),
-          bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: barBgColor,
-          border: Border(
-            top: BorderSide(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-              width: 1,
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, -3),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 64,
-            child: ValueListenableBuilder<int>(
-              valueListenable: _tabIndexNotifier,
-              builder: (_, activeTab, _) => Row(
-                children: [
-                  _buildNavItem(0, Icons.dashboard_rounded, 'Dashboard', isDark, activeTab),
-                  _buildNavItem(1, Icons.history_rounded, 'Transactions', isDark, activeTab),
-                  _buildNavItem(2, Icons.account_balance_wallet_rounded, 'Accounts', isDark, activeTab),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon, String label, bool isDark, int activeTab) {
-    final isSelected = activeTab == index;
-    final unselectedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _onTabTapped(index),
-          splashColor: AppColors.primaryIndigo.withValues(alpha: 0.1),
-          highlightColor: Colors.transparent,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: isSelected ? AppColors.primaryGradient : null,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  size: 22,
-                  color: isSelected ? Colors.white : unselectedColor,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected
-                          ? (isDark ? const Color(0xFFA78BFA) : AppColors.primaryViolet)
-                          : unselectedColor,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          bottomNavigationBar: SwipeableBottomNavBar(
+            pageController: _pageController,
+            tabIndexNotifier: _tabIndexNotifier,
+            items: _navItems,
+            isDark: isDark,
+            onTabTapped: _onTabTapped,
+            onBeforeHorizontalDrag: () {
+              _nestedNavKey.currentState?.popUntil((route) => route.isFirst);
+            },
+            onHorizontalDragSettled: _syncLockStateForPage,
           ),
         ),
       ),
@@ -236,12 +202,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 class _MainNavigationHomeScaffold extends StatefulWidget {
   final GlobalKey<ThemeExplosionEffectState> explosionKey;
   final ValueNotifier<int> tabIndexNotifier;
+  final ValueNotifier<bool> lockCenterSwipeNotifier;
+  final PageController pageController;
   final List<Widget> screens;
   final ValueChanged<int> onTabTapped;
 
   const _MainNavigationHomeScaffold({
     required this.explosionKey,
     required this.tabIndexNotifier,
+    required this.lockCenterSwipeNotifier,
+    required this.pageController,
     required this.screens,
     required this.onTabTapped,
   });
@@ -573,12 +543,11 @@ class _MainNavigationHomeScaffoldState
           ],
         ),
       ),
-      body: ValueListenableBuilder<int>(
-        valueListenable: widget.tabIndexNotifier,
-        builder: (_, currentIndex, _) => IndexedStack(
-          index: currentIndex,
-          children: widget.screens,
-        ),
+      body: SwipeableTabPageView(
+        pageController: widget.pageController,
+        tabIndexNotifier: widget.tabIndexNotifier,
+        lockCenterSwipeNotifier: widget.lockCenterSwipeNotifier,
+        screens: widget.screens,
       ),
     );
   }

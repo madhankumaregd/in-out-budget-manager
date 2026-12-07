@@ -2,8 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { Plus, Pencil, Check, X, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import {
-  DEFAULT_CATEGORIES,
-  getEffectiveCategories,
+  ALL_CATEGORIES,
+  getCategories,
   addCustomCategory,
   renameCategory,
 } from "../firebase/firestoreService";
@@ -17,8 +17,8 @@ const CategoryField = ({
   required = true,
 }) => {
   const { currentUser, userProfile, refreshUserProfile } = useAuth();
-  const categories = getEffectiveCategories(type, userProfile);
-  const defaults = DEFAULT_CATEGORIES[type] || [];
+  const categories = getCategories(userProfile);
+  const defaults = ALL_CATEGORIES;
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isManagerOpen, setIsManagerOpen] = useState(false);
@@ -200,7 +200,7 @@ const CategoryField = ({
           >
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
               <h3 className="text-base font-bold text-gray-800">
-                {type === "income" ? "Income" : "Expense"} Categories
+                Categories
               </h3>
               <button
                 type="button"

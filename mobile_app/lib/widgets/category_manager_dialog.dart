@@ -185,10 +185,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
     }
 
     final auth = context.read<AuthProvider>();
-    final existing = UserProfileModel.getCategoriesForType(
-      widget.type,
-      auth.userProfile,
-    );
+    final existing = UserProfileModel.getCategories(auth.userProfile);
     final dup = existing.where((c) => c.toLowerCase() == text.toLowerCase());
     if (dup.isNotEmpty) {
       widget.onSelected(dup.first);
@@ -281,13 +278,8 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
-    final categories = UserProfileModel.getCategoriesForType(
-      widget.type,
-      auth.userProfile,
-    );
-    final defaultList = widget.type == 'income'
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
+    final categories = UserProfileModel.getCategories(auth.userProfile);
+    const defaultList = AppConstants.allCategories;
 
     final dialogBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final fieldBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
@@ -303,7 +295,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
       contentPadding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       title: Text(
-        '${widget.type == 'income' ? 'Income' : 'Expense'} Categories',
+        'Categories',
         style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.bold,

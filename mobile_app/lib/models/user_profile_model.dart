@@ -12,6 +12,8 @@ class UserProfileModel {
   final bool disabled;
   final String role;
   final DateTime? createdAt;
+  final List<String> customCategories;
+  final List<String> hiddenCategories;
   final List<String> customIncomeCategories;
   final List<String> customExpenseCategories;
   final List<String> hiddenIncomeCategories;
@@ -31,39 +33,46 @@ class UserProfileModel {
     this.disabled = false,
     this.role = 'user',
     this.createdAt,
+    this.customCategories = const [],
+    this.hiddenCategories = const [],
     this.customIncomeCategories = const [],
     this.customExpenseCategories = const [],
     this.hiddenIncomeCategories = const [],
     this.hiddenExpenseCategories = const [],
   });
 
-  /// Returns the effective ordered list of categories for [type] ('income' | 'expense'),
-  /// excluding any hidden default categories and appending custom categories without duplicates.
-  static List<String> getCategoriesForType(
-    String type,
-    UserProfileModel? profile,
-  ) {
-    final defaults = type == 'income'
-        ? AppConstants.incomeCategories
-        : AppConstants.expenseCategories;
-    final custom = type == 'income'
-        ? (profile?.customIncomeCategories ?? const <String>[])
-        : (profile?.customExpenseCategories ?? const <String>[]);
-    final hidden = (type == 'income'
-            ? (profile?.hiddenIncomeCategories ?? const <String>[])
-            : (profile?.hiddenExpenseCategories ?? const <String>[]))
-        .toSet();
+  /// Returns the single unified, ordered category list used across Income, Expense,
+  /// transactions, and category management screens, excluding hidden items and
+  /// merging both unified and legacy custom category fields without duplicates.
+  static List<String> getCategories(UserProfileModel? profile) {
+    final hidden = <String>{
+      ...(profile?.hiddenCategories ?? const <String>[]),
+      ...(profile?.hiddenIncomeCategories ?? const <String>[]),
+      ...(profile?.hiddenExpenseCategories ?? const <String>[]),
+    };
+    final custom = <String>[
+      ...(profile?.customCategories ?? const <String>[]),
+      ...(profile?.customIncomeCategories ?? const <String>[]),
+      ...(profile?.customExpenseCategories ?? const <String>[]),
+    ];
 
     final merged = <String>{
-      ...defaults.where((c) => !hidden.contains(c)),
-      ...custom.where((c) => c.trim().isNotEmpty),
+      ...AppConstants.allCategories.where((c) => !hidden.contains(c)),
+      ...custom.where((c) => c.trim().isNotEmpty && !hidden.contains(c)),
     }.toList();
 
     if (merged.isEmpty) {
-      return [type == 'income' ? 'Salary' : 'Food'];
+      return const ['Other'];
     }
     return merged;
   }
+
+  /// Unified accessor retained for callers passing transaction [type].
+  static List<String> getCategoriesForType(
+    String type,
+    UserProfileModel? profile,
+  ) =>
+      getCategories(profile);
 
   /// Pure computation helper for renaming an existing category across custom and hidden lists.
   static ({List<String> custom, List<String> hidden}) computeRenamedCategoryLists({
@@ -114,6 +123,14 @@ class UserProfileModel {
       createdAt = (data['createdAt'] as Timestamp).toDate();
     }
 
+    final unifiedCustom = (data['customCategories'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    final unifiedHidden = (data['hiddenCategories'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
     final incomeCats = (data['customIncomeCategories'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
@@ -143,6 +160,8 @@ class UserProfileModel {
       disabled: disabled,
       role: role,
       createdAt: createdAt,
+      customCategories: unifiedCustom,
+      hiddenCategories: unifiedHidden,
       customIncomeCategories: incomeCats,
       customExpenseCategories: expenseCats,
       hiddenIncomeCategories: hiddenIncomeCats,
@@ -176,6 +195,8 @@ class UserProfileModel {
     bool? disabled,
     String? role,
     DateTime? createdAt,
+    List<String>? customCategories,
+    List<String>? hiddenCategories,
     List<String>? customIncomeCategories,
     List<String>? customExpenseCategories,
     List<String>? hiddenIncomeCategories,
@@ -192,6 +213,8 @@ class UserProfileModel {
       disabled: disabled ?? this.disabled,
       role: role ?? this.role,
       createdAt: createdAt ?? this.createdAt,
+      customCategories: customCategories ?? this.customCategories,
+      hiddenCategories: hiddenCategories ?? this.hiddenCategories,
       customIncomeCategories:
           customIncomeCategories ?? this.customIncomeCategories,
       customExpenseCategories:

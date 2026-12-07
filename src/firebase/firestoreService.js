@@ -47,18 +47,24 @@ export const getUserProfile = async (userId) => {
   }
 };
 
+export const ALL_CATEGORIES = [
+  "Salary",
+  "Freelance",
+  "Investment",
+  "Gift",
+  "Food",
+  "Transport",
+  "Entertainment",
+  "Shopping",
+  "Bills",
+  "Healthcare",
+  "Education",
+  "Other",
+];
+
 export const DEFAULT_CATEGORIES = {
-  income: ["Salary", "Freelance", "Investment", "Gift", "Other"],
-  expense: [
-    "Food",
-    "Transport",
-    "Entertainment",
-    "Shopping",
-    "Bills",
-    "Healthcare",
-    "Education",
-    "Other",
-  ],
+  income: ALL_CATEGORIES,
+  expense: ALL_CATEGORIES,
 };
 
 const sanitizeCategoryName = (raw) => {
@@ -71,55 +77,69 @@ const sanitizeCategoryName = (raw) => {
   return clean;
 };
 
-export const getEffectiveCategories = (type, userProfile) => {
-  const defaults = DEFAULT_CATEGORIES[type] || [];
-  const customKey =
-    type === "income" ? "customIncomeCategories" : "customExpenseCategories";
-  const hiddenKey =
-    type === "income" ? "hiddenIncomeCategories" : "hiddenExpenseCategories";
+const collectUniqueCategoryKeys = (userProfile, keys) => {
+  const items = [];
+  const seen = new Set();
+  for (const key of keys) {
+    const list = userProfile?.[key];
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const clean = typeof raw === "string" ? raw.trim() : "";
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        items.push(clean);
+      }
+    }
+  }
+  return items;
+};
+
+export const getCategories = (userProfile) => {
   const hidden = new Set(
-    Array.isArray(userProfile?.[hiddenKey]) ? userProfile[hiddenKey] : []
+    collectUniqueCategoryKeys(userProfile, [
+      "hiddenCategories",
+      "hiddenIncomeCategories",
+      "hiddenExpenseCategories",
+    ])
   );
-  const custom = Array.isArray(userProfile?.[customKey])
-    ? userProfile[customKey]
-    : [];
+  const custom = collectUniqueCategoryKeys(userProfile, [
+    "customCategories",
+    "customIncomeCategories",
+    "customExpenseCategories",
+  ]);
 
   const merged = [];
   const seen = new Set();
-  for (const cat of defaults) {
+  for (const cat of ALL_CATEGORIES) {
     if (!hidden.has(cat) && !seen.has(cat)) {
       seen.add(cat);
       merged.push(cat);
     }
   }
   for (const cat of custom) {
-    const clean = typeof cat === "string" ? cat.trim() : "";
-    if (clean && !seen.has(clean)) {
-      seen.add(clean);
-      merged.push(clean);
+    if (!seen.has(cat)) {
+      seen.add(cat);
+      merged.push(cat);
     }
   }
-  return merged.length > 0 ? merged : [type === "income" ? "Salary" : "Food"];
+  return merged.length > 0 ? merged : ["Other"];
 };
 
-export const addCustomCategory = async (userId, category, type) => {
+export const getEffectiveCategories = (_type, userProfile) =>
+  getCategories(userProfile);
+
+export const addCustomCategory = async (userId, category) => {
   if (!userId) throw new Error("User ID is required");
   const clean = sanitizeCategoryName(category);
-  const isIncome = type === "income";
-  const customField = isIncome
-    ? "customIncomeCategories"
-    : "customExpenseCategories";
-  const hiddenField = isIncome
-    ? "hiddenIncomeCategories"
-    : "hiddenExpenseCategories";
-  const defaults = DEFAULT_CATEGORIES[type] || [];
 
   const payload = {
-    [hiddenField]: arrayRemove(clean),
+    hiddenCategories: arrayRemove(clean),
+    hiddenIncomeCategories: arrayRemove(clean),
+    hiddenExpenseCategories: arrayRemove(clean),
     updatedAt: Timestamp.now(),
   };
-  if (!defaults.includes(clean)) {
-    payload[customField] = arrayUnion(clean);
+  if (!ALL_CATEGORIES.includes(clean)) {
+    payload.customCategories = arrayUnion(clean);
   }
   await setDoc(doc(db, "users", userId), payload, { merge: true });
   return clean;
@@ -127,7 +147,7 @@ export const addCustomCategory = async (userId, category, type) => {
 
 export const renameCategory = async (
   userId,
-  type,
+  _type,
   oldCategory,
   newCategory
 ) => {
@@ -136,32 +156,27 @@ export const renameCategory = async (
   const cleanNew = sanitizeCategoryName(newCategory);
   if (!cleanOld || cleanOld === cleanNew) return 0;
 
-  const isIncome = type === "income";
-  const customField = isIncome
-    ? "customIncomeCategories"
-    : "customExpenseCategories";
-  const hiddenField = isIncome
-    ? "hiddenIncomeCategories"
-    : "hiddenExpenseCategories";
-  const defaults = DEFAULT_CATEGORIES[type] || [];
-
   const userRef = doc(db, "users", userId);
   const userSnap = await getDoc(userRef);
   const userData = userSnap.exists() ? userSnap.data() : {};
 
-  let custom = Array.isArray(userData[customField])
-    ? [...userData[customField]]
-    : [];
-  let hidden = Array.isArray(userData[hiddenField])
-    ? [...userData[hiddenField]]
-    : [];
+  let custom = collectUniqueCategoryKeys(userData, [
+    "customCategories",
+    "customIncomeCategories",
+    "customExpenseCategories",
+  ]);
+  let hidden = collectUniqueCategoryKeys(userData, [
+    "hiddenCategories",
+    "hiddenIncomeCategories",
+    "hiddenExpenseCategories",
+  ]);
 
-  if (defaults.includes(cleanOld) && !hidden.includes(cleanOld)) {
+  if (ALL_CATEGORIES.includes(cleanOld) && !hidden.includes(cleanOld)) {
     hidden.push(cleanOld);
   }
   hidden = hidden.filter((c) => c !== cleanNew);
 
-  if (defaults.includes(cleanNew)) {
+  if (ALL_CATEGORIES.includes(cleanNew)) {
     custom = custom.filter((c) => c !== cleanOld);
   } else {
     const oldIdx = custom.indexOf(cleanOld);
@@ -182,25 +197,35 @@ export const renameCategory = async (
   await setDoc(
     userRef,
     {
-      [customField]: custom,
-      [hiddenField]: hidden,
+      customCategories: custom,
+      hiddenCategories: hidden,
+      customIncomeCategories: [],
+      customExpenseCategories: [],
+      hiddenIncomeCategories: [],
+      hiddenExpenseCategories: [],
       updatedAt: Timestamp.now(),
     },
     { merge: true }
   );
 
-  // Sync matching transactions
+  // Sync all matching non-transfer transactions across both income and expense
   const txSnap = await getDocs(
     query(collection(db, "users", userId, "transactions"), where("category", "==", cleanOld))
   );
-  const matchingTxs = txSnap.docs.filter((d) => d.data().type === type);
+  const matchingTxs = txSnap.docs.filter((d) => d.data().type !== "transfer");
 
   const trashSnap = await getDocs(
-    query(collection(db, "users", userId, "trash"), where("category", "==", cleanOld))
+    query(collection(db, "users", userId, "trash"), where("itemType", "==", "transaction"))
   );
   const matchingTrash = trashSnap.docs.filter((d) => {
     const data = d.data();
-    return data.itemType === "transaction" && data.type === type;
+    if (data.type === "transfer") return false;
+    const topCat = typeof data.category === "string" ? data.category.trim() : "";
+    const innerCat =
+      data.data && typeof data.data === "object" && typeof data.data.category === "string"
+        ? data.data.category.trim()
+        : "";
+    return topCat === cleanOld || innerCat === cleanOld;
   });
 
   const updates = [];

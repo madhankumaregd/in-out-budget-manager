@@ -161,10 +161,10 @@ const EditTransactionModal = ({
               <button
                 type="button"
                 onClick={() => {
-                  const incomeCats = getEffectiveCategories("income", userProfile);
+                  const cats = getEffectiveCategories("income", userProfile);
                   setType("income");
-                  if (category === "Transfer" || !incomeCats.includes(category)) {
-                    setCategory(incomeCats[0] || "Salary");
+                  if (category === "Transfer" || !cats.includes(category)) {
+                    setCategory(cats[0] || "Other");
                   }
                 }}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition ${
@@ -179,10 +179,10 @@ const EditTransactionModal = ({
               <button
                 type="button"
                 onClick={() => {
-                  const expenseCats = getEffectiveCategories("expense", userProfile);
+                  const cats = getEffectiveCategories("expense", userProfile);
                   setType("expense");
-                  if (category === "Transfer" || !expenseCats.includes(category)) {
-                    setCategory(expenseCats[0] || "Food");
+                  if (category === "Transfer" || !cats.includes(category)) {
+                    setCategory(cats[0] || "Other");
                   }
                 }}
                 className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition ${

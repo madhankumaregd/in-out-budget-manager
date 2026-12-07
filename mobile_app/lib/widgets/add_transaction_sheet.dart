@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../models/account_model.dart';
 import '../models/user_profile_model.dart';
 import '../core/constants/app_colors.dart';
-import '../core/constants/app_constants.dart';
 import '../core/utils/date_formatter.dart';
 import '../providers/auth_provider.dart';
 import 'anchored_dropdown_field.dart';
@@ -77,9 +76,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   void initState() {
     super.initState();
     _type = widget.initialType;
-    _category = _type == 'income'
-        ? AppConstants.incomeCategories.first
-        : AppConstants.expenseCategories.first;
+    _category = UserProfileModel.getCategories(
+      context.read<AuthProvider>().userProfile,
+    ).first;
     if (widget.accounts.isNotEmpty) {
       _selectedAccountId = widget.accounts.first.id;
     }
@@ -239,10 +238,6 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   onTap: () {
                     setState(() {
                       _type = 'income';
-                      _category = UserProfileModel.getCategoriesForType(
-                        'income',
-                        auth.userProfile,
-                      ).first;
                     });
                   },
                   child: Container(
@@ -279,10 +274,6 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   onTap: () {
                     setState(() {
                       _type = 'expense';
-                      _category = UserProfileModel.getCategoriesForType(
-                        'expense',
-                        auth.userProfile,
-                      ).first;
                     });
                   },
                   child: Container(
