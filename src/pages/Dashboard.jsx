@@ -236,7 +236,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="min-h-screen bg-[#f6f7f9]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Welcome Section */}
         <motion.div
@@ -244,18 +244,19 @@ const Dashboard = () => {
           animate={{ opacity: 1, y: 0 }}
           className="mb-6 md:mb-8"
         >
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
-            Welcome back, <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+          <h1 className="text-2xl md:text-3xl font-bold font-display text-slate-900 tracking-tight">
+            Welcome back,{" "}
+            <span className="text-indigo-600">
               {userProfile?.displayName || 'User'}!
             </span>
             {isAdmin && (
-              <span className="inline-flex items-center space-x-1 ml-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200 align-middle">
-                <Shield className="w-3.5 h-3.5 text-purple-600 mr-1" />
+              <span className="inline-flex items-center space-x-1 ml-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 align-middle">
+                <Shield className="w-3.5 h-3.5 text-indigo-600 mr-1" />
                 Admin
               </span>
             )}
           </h1>
-          <p className="text-gray-600 mt-1">Here's your financial overview</p>
+          <p className="text-slate-600 mt-1 text-sm">Here's your financial overview</p>
         </motion.div>
 
         {/* Stats Cards */}
@@ -318,51 +319,61 @@ const Dashboard = () => {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
-            whileHover={{ scale: 1.02, y: -4 }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={{ scale: 1.015, y: -2 }}
+            whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("accounts")}
-            className="bg-gradient-to-br from-violet-600 to-purple-700 rounded-2xl shadow-lg p-5 md:p-6 text-white cursor-pointer hover:shadow-xl transition-shadow"
+            className="bg-gradient-to-br from-slate-900 to-indigo-950 rounded-2xl border border-slate-800 shadow-md p-5 md:p-6 text-white cursor-pointer hover:shadow-lg transition-all"
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
-              <Wallet className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Total Balance</span>
+              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+                <Wallet className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-xs md:text-sm font-semibold text-slate-300">Total Balance</span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold">{currencySymbol}{totalBalance.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">Across {accounts.length} accounts</p>
+            <p className="text-3xl md:text-4xl font-extrabold font-display tabular-nums tracking-tight">
+              {currencySymbol}{totalBalance.toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs md:text-sm text-slate-300 mt-1.5">Across {accounts.length} accounts</p>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
-            whileHover={{ scale: 1.02, y: -4 }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={{ scale: 1.015, y: -2 }}
+            whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("income")}
-            className="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl shadow-lg p-5 md:p-6 text-white cursor-pointer hover:shadow-xl transition-shadow"
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
-              <TrendingUp className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Income ({statsMonthShort})</span>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-emerald-700" />
+              </div>
+              <span className="text-xs md:text-sm font-semibold text-slate-600">Income ({statsMonthShort})</span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold">+{currencySymbol}{statsIncome.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {statsIncomeTxs.length} transactions</p>
+            <p className="text-2xl md:text-3xl font-bold font-display tabular-nums text-emerald-700">
+              +{currencySymbol}{statsIncome.toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs md:text-sm text-slate-500 mt-1.5">From {statsIncomeTxs.length} transactions</p>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.3 }}
-            whileHover={{ scale: 1.02, y: -4 }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={{ scale: 1.015, y: -2 }}
+            whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("expense")}
-            className="bg-gradient-to-br from-red-500 to-red-600 rounded-2xl shadow-lg p-5 md:p-6 text-white cursor-pointer hover:shadow-xl transition-shadow"
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
           >
             <div className="flex items-center justify-between mb-3 md:mb-4">
-              <TrendingDown className="w-6 h-6 md:w-8 md:h-8 opacity-80" />
-              <span className="text-xs md:text-sm opacity-80">Expense ({statsMonthShort})</span>
+              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
+                <TrendingDown className="w-5 h-5 text-red-600" />
+              </div>
+              <span className="text-xs md:text-sm font-semibold text-slate-600">Expense ({statsMonthShort})</span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold">-{currencySymbol}{statsExpense.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm opacity-80 mt-1 md:mt-2">From {statsExpenseTxs.length} transactions</p>
+            <p className="text-2xl md:text-3xl font-bold font-display tabular-nums text-red-600">-{currencySymbol}{statsExpense.toLocaleString('en-IN')}</p>
+            <p className="text-xs md:text-sm text-slate-500 mt-1.5">From {statsExpenseTxs.length} transactions</p>
           </motion.div>
         </div>
 
@@ -397,10 +408,10 @@ const Dashboard = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setShowTransfer(true)}
-            className="bg-white rounded-xl shadow-md p-3 md:p-4 flex flex-col md:flex-row items-center justify-center space-y-1 md:space-y-0 md:space-x-2 hover:shadow-lg transition-all"
+            className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-3 md:p-4 flex flex-col md:flex-row items-center justify-center space-y-1 md:space-y-0 md:space-x-2 hover:shadow-md transition-all"
           >
-            <RefreshCw className="w-6 h-6 text-violet-600" />
-            <span className="text-xs md:text-base font-semibold text-gray-700">Transfer</span>
+            <RefreshCw className="w-6 h-6 text-sky-700" />
+            <span className="text-xs md:text-base font-semibold text-slate-700">Transfer</span>
           </motion.button>
         </motion.div>
 

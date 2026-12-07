@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_typography.dart';
 import '../core/utils/currency_formatter.dart';
 import '../core/utils/date_formatter.dart';
 
@@ -34,23 +35,17 @@ class TransactionTile extends StatelessWidget {
     final isExpense = transaction.type == 'expense';
     final isTransfer = transaction.type == 'transfer';
 
-    final Color badgeColor = isDark
-        ? (isIncome
-            ? AppColors.incomeGreen.withValues(alpha: 0.18)
-            : isExpense
-                ? AppColors.expenseRed.withValues(alpha: 0.18)
-                : AppColors.transferBlue.withValues(alpha: 0.18))
-        : (isIncome
-            ? AppColors.incomeBg
-            : isExpense
-                ? AppColors.expenseBg
-                : AppColors.transferBg);
+    final Color badgeColor = isIncome
+        ? AppColors.incomeTint(isDark)
+        : isExpense
+            ? AppColors.expenseTint(isDark)
+            : AppColors.transferTint(isDark);
 
     final Color iconColor = isIncome
-        ? AppColors.incomeGreen
+        ? AppColors.income(isDark)
         : isExpense
-            ? AppColors.expenseRed
-            : AppColors.transferBlue;
+            ? AppColors.expense(isDark)
+            : AppColors.transfer(isDark);
 
     final IconData iconData = isIncome
         ? Icons.arrow_outward_rounded
@@ -64,10 +59,11 @@ class TransactionTile extends StatelessWidget {
             ? transaction.fromAccountName
             : 'Account');
 
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1E293B) : AppColors.cardBorder;
-    final titleColor = isDark ? Colors.white : AppColors.textPrimary;
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final cardBg = AppColors.surface(isDark);
+    final cardBorder = AppColors.border(isDark);
+    final titleColor = AppColors.textMain(isDark);
+    final subtitleColor = AppColors.textSub(isDark);
+    final hintColor = AppColors.textHint(isDark);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -77,7 +73,7 @@ class TransactionTile extends StatelessWidget {
         border: Border.all(color: cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
+            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.025),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -116,9 +112,9 @@ class TransactionTile extends StatelessWidget {
                               transaction.category.isNotEmpty
                                   ? transaction.category
                                   : (isTransfer ? 'Transfer' : 'General'),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                              style: AppTypography.body(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
                                 color: titleColor,
                               ),
                               overflow: TextOverflow.ellipsis,
@@ -137,8 +133,9 @@ class TransactionTile extends StatelessWidget {
                             child: Text(
                               transaction.type.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
                                 color: iconColor,
                               ),
                             ),
@@ -151,14 +148,14 @@ class TransactionTile extends StatelessWidget {
                           Text(
                             DateFormatter.formatTime(transaction.effectiveTime),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: subtitleColor,
                             ),
                           ),
                           const SizedBox(width: 6),
                           Text('•',
                               style: TextStyle(
-                                  fontSize: 10, color: subtitleColor)),
+                                  fontSize: 11, color: subtitleColor)),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
@@ -166,7 +163,7 @@ class TransactionTile extends StatelessWidget {
                                     ? '$effectiveFrom → $toAccountName'
                                     : effectiveFrom,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: subtitleColor,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -179,10 +176,9 @@ class TransactionTile extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           transaction.description,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted,
-                            fontStyle: FontStyle.italic,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: hintColor,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -192,40 +188,22 @@ class TransactionTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
 
-                // Amount & View Chevron
+                // Prominent Tabular Amount & Clean Chevron
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${isIncome ? '+' : isExpense ? '−' : ''}${CurrencyFormatter.format(transaction.amount, symbol: effectiveSymbol)}',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: isIncome
-                                ? AppColors.incomeGreen
-                                : isExpense
-                                    ? AppColors.expenseRed
-                                    : AppColors.transferBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Tap to view / edit',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '${isIncome ? '+' : isExpense ? '−' : ''}${CurrencyFormatter.format(transaction.amount, symbol: effectiveSymbol)}',
+                      style: AppTypography.amount(
+                        fontSize: 15.5,
+                        color: iconColor,
+                      ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.chevron_right_rounded,
                       size: 20,
-                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                      color: hintColor,
                     ),
                   ],
                 ),

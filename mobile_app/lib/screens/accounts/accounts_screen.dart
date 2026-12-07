@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/account_model.dart';
 import '../../providers/app_lock_provider.dart';
@@ -169,10 +170,10 @@ class AccountsScreen extends StatelessWidget {
     }
     final isDark = themeProv.isDark(context);
 
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-    final textPrimaryColor = isDark ? Colors.white : AppColors.textPrimary;
-    final textSecondaryColor = isDark ? const Color(0xFF94A3B8) : Colors.grey.shade500;
+    final cardBg = AppColors.surface(isDark);
+    final cardBorder = AppColors.border(isDark);
+    final textPrimaryColor = AppColors.textMain(isDark);
+    final textSecondaryColor = AppColors.textSub(isDark);
 
     final profile = auth.userProfile;
     final currency = auth.currencySymbol;
@@ -388,21 +389,16 @@ class AccountsScreen extends StatelessWidget {
                               ),
                             ),
 
-                            // Mobile View: Just Account Value Visible
-                            ShaderMask(
-                              shaderCallback: (bounds) =>
-                                  AppColors.primaryGradient.createShader(bounds),
-                              child: Text(
-                                CurrencyFormatter.format(acc.balance, currency: currency),
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                            // Mobile View: Clean Tabular Account Value
+                            Text(
+                              CurrencyFormatter.format(acc.balance, currency: currency),
+                              style: AppTypography.kpiNumber(
+                                fontSize: 17.5,
+                                color: textPrimaryColor,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey.shade400),
+                            Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textHint(isDark)),
                           ],
                         ),
                       ),
@@ -697,6 +693,8 @@ class AccountsScreen extends StatelessWidget {
     Color textSecondaryColor,
   ) {
     final currentMode = themeProv.themeMode;
+    final currentTextScale = themeProv.textScaleOption;
+    final accentColor = AppColors.accent(isDark);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -706,9 +704,9 @@ class AccountsScreen extends StatelessWidget {
         border: Border.all(color: cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: cardBg == Colors.white ? 0.04 : 0.2),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -720,10 +718,10 @@ class AccountsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryIndigo.withValues(alpha: 0.12),
+                  color: AppColors.accentTint(isDark),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.palette_outlined, size: 20, color: AppColors.primaryIndigo),
+                child: Icon(Icons.palette_outlined, size: 20, color: accentColor),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -731,17 +729,16 @@ class AccountsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Appearance & Theme',
-                      style: TextStyle(
+                      'Appearance & Text Size',
+                      style: AppTypography.sectionTitle(
                         fontSize: 17,
-                        fontWeight: FontWeight.bold,
                         color: textPrimaryColor,
                       ),
                     ),
                     Text(
-                      'Choose Light, Dark, or System mode',
-                      style: TextStyle(
-                        fontSize: 12,
+                      'Theme mode & readable text scale',
+                      style: AppTypography.caption(
+                        fontSize: 12.5,
                         color: textSecondaryColor,
                       ),
                     ),
@@ -760,7 +757,7 @@ class AccountsScreen extends StatelessWidget {
                   title: 'Light',
                   icon: Icons.light_mode_rounded,
                   isSelected: currentMode == ThemeMode.light,
-                  activeColor: AppColors.primaryViolet,
+                  activeColor: AppColors.accent(isDark),
                   onSelect: (origin) => _selectThemeMode(context, themeProv, ThemeMode.light, origin),
                   isDark: isDark,
                   textPrimaryColor: textPrimaryColor,
@@ -772,7 +769,7 @@ class AccountsScreen extends StatelessWidget {
                   title: 'Dark',
                   icon: Icons.dark_mode_rounded,
                   isSelected: currentMode == ThemeMode.dark,
-                  activeColor: AppColors.primaryIndigo,
+                  activeColor: AppColors.accent(isDark),
                   onSelect: (origin) => _selectThemeMode(context, themeProv, ThemeMode.dark, origin),
                   isDark: isDark,
                   textPrimaryColor: textPrimaryColor,
@@ -784,13 +781,173 @@ class AccountsScreen extends StatelessWidget {
                   title: 'System',
                   icon: Icons.brightness_auto_rounded,
                   isSelected: currentMode == ThemeMode.system,
-                  activeColor: AppColors.primaryPurple,
+                  activeColor: AppColors.accent(isDark),
                   onSelect: (origin) => _selectThemeMode(context, themeProv, ThemeMode.system, origin),
                   isDark: isDark,
                   textPrimaryColor: textPrimaryColor,
                 ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 18),
+          Divider(height: 1, color: cardBorder),
+          const SizedBox(height: 16),
+
+          // Manual Text Size Selector
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Text Size',
+                      style: AppTypography.body(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimaryColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Scales amounts & labels for comfort',
+                      style: AppTypography.caption(
+                        fontSize: 12,
+                        color: textSecondaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.accentTint(isDark),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  currentTextScale.percentageLabel,
+                  style: AppTypography.caption(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Live preview strip showing the active scale
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceElevated(isDark),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cardBorder),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sample Expense',
+                        style: AppTypography.body(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimaryColor,
+                        ),
+                      ),
+                      Text(
+                        'Groceries • Savings Account',
+                        style: AppTypography.caption(
+                          fontSize: 11.5,
+                          color: AppColors.textHint(isDark),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '-${context.read<AuthProvider>().currencySymbol}2,450.00',
+                  style: AppTypography.amount(
+                    fontSize: 15,
+                    color: AppColors.expense(isDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          Row(
+            children: AppTextScaleOption.values.asMap().entries.map((entry) {
+              final opt = entry.value;
+              final isSelected = currentTextScale == opt;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: entry.key < AppTextScaleOption.values.length - 1 ? 8 : 0,
+                  ),
+                  child: InkWell(
+                    key: ValueKey('text_scale_${opt.name}'),
+                    onTap: () => themeProv.setTextScaleOption(opt),
+                    borderRadius: BorderRadius.circular(12),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? accentColor.withValues(alpha: 0.14)
+                            : AppColors.surfaceElevated(isDark),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected
+                              ? accentColor
+                              : AppColors.inputBorder(isDark),
+                          width: isSelected ? 1.8 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Aa',
+                            style: TextStyle(
+                              fontFamily: AppTypography.displayFont,
+                              fontSize: 12 * opt.scale,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected ? accentColor : textSecondaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              opt.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                color: isSelected ? accentColor : textPrimaryColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),

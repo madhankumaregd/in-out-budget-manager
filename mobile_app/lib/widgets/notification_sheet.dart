@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../providers/notification_provider.dart';
 import '../services/notification_service.dart';
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_typography.dart';
 import 'confirm_dialog.dart';
 
 class NotificationSheet extends StatelessWidget {
@@ -22,10 +23,10 @@ class NotificationSheet extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          color: AppColors.surface(isDark),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            color: AppColors.border(isDark),
             width: 1,
           ),
         ),
@@ -74,12 +75,12 @@ class NotificationSheet extends StatelessWidget {
     switch (severity) {
       case 'danger':
       case 'warning':
-        return AppColors.expenseRed;
+        return AppColors.expense(isDark);
       case 'success':
-        return AppColors.incomeGreen;
+        return AppColors.income(isDark);
       case 'info':
       default:
-        return AppColors.primaryViolet;
+        return AppColors.accent(isDark);
     }
   }
 
@@ -119,22 +120,21 @@ class NotificationSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryViolet.withValues(alpha: 0.12),
+                      color: AppColors.accentTint(isDark),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.notifications_rounded,
                       size: 20,
-                      color: AppColors.primaryViolet,
+                      color: AppColors.accent(isDark),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Text(
                     'Notifications',
-                    style: TextStyle(
+                    style: AppTypography.sectionTitle(
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: AppColors.textMain(isDark),
                     ),
                   ),
                   if (unreadCount > 0) ...[
@@ -142,18 +142,18 @@ class NotificationSheet extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                        color: AppColors.expenseTint(isDark),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                          color: AppColors.expense(isDark).withValues(alpha: 0.35),
                         ),
                       ),
                       child: Text(
                         '$unreadCount new',
-                        style: const TextStyle(
-                          fontSize: 11,
+                        style: TextStyle(
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFEF4444),
+                          color: AppColors.expense(isDark),
                         ),
                       ),
                     ),

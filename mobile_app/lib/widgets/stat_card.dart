@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_colors.dart';
+import '../core/theme/app_typography.dart';
 
 class StatCard extends StatelessWidget {
   final String title;
@@ -7,6 +9,10 @@ class StatCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final LinearGradient gradient;
+  final bool isHero;
+  final bool useTonalSurface;
+  final Color? accentColor;
+  final Color? iconTintColor;
   final VoidCallback? onTap;
 
   const StatCard({
@@ -17,28 +23,119 @@ class StatCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.gradient,
+    this.isHero = false,
+    this.useTonalSurface = false,
+    this.accentColor,
+    this.iconTintColor,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveAmount = amountText ?? amount ?? '0';
+
+    if (useTonalSurface) {
+      final surface = AppColors.surface(isDark);
+      final border = AppColors.border(isDark);
+      final fgAccent = accentColor ?? AppColors.accent(isDark);
+      final badgeBg = iconTintColor ?? fgAccent.withValues(alpha: 0.12);
+
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: fgAccent, size: 18),
+                  ),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: AppTypography.caption(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSub(isDark),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  effectiveAmount,
+                  maxLines: 1,
+                  style: AppTypography.kpiNumber(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: fgAccent,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textHint(isDark),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           gradient: gradient,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.12),
+          ),
           boxShadow: [
             BoxShadow(
-              color: gradient.colors.first.withValues(alpha: 0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.12),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(isHero ? 20 : 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -49,42 +146,40 @@ class StatCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: Colors.white.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(icon, color: Colors.white, size: 20),
                 ),
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTypography.caption(
+                    fontSize: isHero ? 13 : 12.5,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.85),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: isHero ? 16 : 14),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 effectiveAmount,
                 maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -0.5,
-                ),
+                style: isHero
+                    ? AppTypography.heroNumber(fontSize: 30)
+                    : AppTypography.kpiNumber(fontSize: 22, color: Colors.white),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.75),
+              style: AppTypography.caption(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.78),
               ),
             ),
           ],

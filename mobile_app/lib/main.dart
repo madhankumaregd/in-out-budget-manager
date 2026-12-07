@@ -72,7 +72,7 @@ class InOutBudgetApp extends StatelessWidget {
               statusBarColor: Colors.transparent,
               statusBarIconBrightness: overlayDark ? Brightness.light : Brightness.dark,
               statusBarBrightness: overlayDark ? Brightness.dark : Brightness.light,
-              systemNavigationBarColor: isDark ? Colors.black : Colors.white,
+              systemNavigationBarColor: AppColors.navBar(isDark),
               systemNavigationBarIconBrightness: overlayDark ? Brightness.light : Brightness.dark,
             ),
           );
@@ -83,8 +83,15 @@ class InOutBudgetApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
             home: const AuthWrapper(),
-            builder: (context, child) =>
-                _AppSecurityShell(child: child ?? const SizedBox.shrink()),
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(themeProvider.textScale),
+                ),
+                child: _AppSecurityShell(child: child ?? const SizedBox.shrink()),
+              );
+            },
             routes: {
               '/auth': (context) => const AuthWrapper(),
               '/login': (context) => const LoginScreen(),

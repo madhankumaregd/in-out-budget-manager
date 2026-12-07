@@ -141,41 +141,43 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
-    final barBgColor = isDark ? Colors.black : Colors.white;
-    final unselectedColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final selectedLabelColor =
-        isDark ? const Color(0xFFA78BFA) : AppColors.primaryViolet;
+    final barBgColor = AppColors.navBar(isDark);
+    final unselectedColor = AppColors.textHint(isDark);
+    final selectedLabelColor = AppColors.accent(isDark);
+    final clampedScale =
+        MediaQuery.textScalerOf(context).clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15);
 
     return Container(
       decoration: BoxDecoration(
         color: barBgColor,
         border: Border(
           top: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            color: AppColors.border(isDark),
             width: 1,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, -3),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: GestureDetector(
-          key: const ValueKey('bottom_nav_swipe_detector'),
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: _handleHorizontalDragStart,
-          onHorizontalDragUpdate: _handleHorizontalDragUpdate,
-          onHorizontalDragEnd: _handleHorizontalDragEnd,
-          onHorizontalDragCancel: _handleHorizontalDragCancel,
-          child: SizedBox(
-            height: 64,
-            child: LayoutBuilder(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: clampedScale),
+          child: GestureDetector(
+            key: const ValueKey('bottom_nav_swipe_detector'),
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: _handleHorizontalDragStart,
+            onHorizontalDragUpdate: _handleHorizontalDragUpdate,
+            onHorizontalDragEnd: _handleHorizontalDragEnd,
+            onHorizontalDragCancel: _handleHorizontalDragCancel,
+            child: SizedBox(
+              height: 64,
+              child: LayoutBuilder(
               builder: (context, constraints) {
                 final count = widget.items.length;
                 final slotWidth =
@@ -195,6 +197,7 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
                             ((pageOffset + 0.5) * slotWidth) - (pillWidth / 2);
 
                         return Column(
+                          mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
@@ -316,6 +319,7 @@ class _SwipeableBottomNavBarState extends State<SwipeableBottomNavBar> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

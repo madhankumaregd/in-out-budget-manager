@@ -227,11 +227,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final budget = context.watch<BudgetProvider>();
     final currency = auth.currencySymbol;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-    final textPrimaryColor = isDark ? Colors.white : AppColors.textPrimary;
-    final textSecondaryColor = isDark ? const Color(0xFF94A3B8) : Colors.grey.shade600;
-    final inputBg = isDark ? const Color(0xFF1E293B) : Colors.grey.shade100;
+    final cardBg = AppColors.surface(isDark);
+    final cardBorder = AppColors.border(isDark);
+    final textPrimaryColor = AppColors.textMain(isDark);
+    final textSecondaryColor = AppColors.textSub(isDark);
+    final inputBg = AppColors.surfaceElevated(isDark);
 
     final desiredPage = _monthToIndex(budget.selectedMonth).clamp(0, _totalMonths - 1);
     if (budget.isCustomRangeActive) {

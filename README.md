@@ -54,9 +54,11 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
   - Pull-to-refresh server sync across Dashboard, Transactions, and Accounts.
 - **Notifications & Reminders**:
   - Persistent in-app notification sheet with severity filtering and tap-to-open quick transaction entry.
-  - Local offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), **Saturday 9:00 PM Weekly Summary**, and **7-Day Session Expiry alert** with Android (`androidx`/boot receivers) & iOS `UNUserNotificationCenter` support.
-- **Adaptive Themes & Compact Layout (Mobile)**:
-  - Smooth radial Light / Dark / System theme burst animation (`ThemeExplosionEffect`) synchronized with transparent status bars (`effectiveSystemOverlayDark`).
+  - High-legibility enlarged Android status-bar `₹` notification icon (`drawable-*/ic_notification.png`), plus offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), **Saturday 9:00 PM Weekly Summary**, and **7-Day Session Expiry alert** with Android & iOS `UNUserNotificationCenter` support.
+- **Humanized Typography, Adaptive Colors & Text Sizing (Mobile & Web)**:
+  - Dual-font editorial hierarchy pairing **Plus Jakarta Sans** (headings & tabular currency figures) with **Inter** (body text, forms & dense lists).
+  - WCAG-checked Light & Dark palette with calm neutral surfaces, executive Net Worth hero card, tonal Income/Expense cards, distinct Sky-Blue Transfer indicators, and smooth radial Light / Dark / System theme burst (`ThemeExplosionEffect`).
+  - Manual **Text Size** selector (`Compact 90%`, `Default 100%`, `Large 115%`, `Extra 130%`) inside **Accounts → Appearance & Text Size** (Mobile) and Web Accounts Profile settings.
   - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls (Logo/Home trigger, Notification Bell, Bottom Nav) clean and legible.
 
 ### 2. Administrator Control Center (`/in-out-manager` & Mobile Admin Shield)

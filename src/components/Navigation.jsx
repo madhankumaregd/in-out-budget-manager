@@ -36,10 +36,10 @@ const Navigation = () => {
               className="flex items-center space-x-2 cursor-pointer"
               onClick={() => navigate("/dashboard")}
             >
-              <div className="w-8 h-8 bg-gradient-to-r from-violet-600 to-purple-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">₹</span>
+              <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+                <span className="text-white font-display font-bold text-lg">₹</span>
               </div>
-              <h1 className="text-xl font-bold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+              <h1 className="text-xl font-bold font-display text-slate-900 tracking-tight">
                 IN & OUT
               </h1>
             </motion.div>
@@ -55,8 +55,8 @@ const Navigation = () => {
                       whileTap={{ scale: 0.95 }}
                       className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 ${
                         isActive
-                          ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md"
-                          : "text-gray-600 hover:bg-gray-100"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-slate-600 hover:bg-slate-100"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -90,7 +90,7 @@ const Navigation = () => {
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/accounts")}
               title="Accounts & Profile"
-              className="w-9 h-9 bg-gradient-to-r from-violet-600 to-purple-600 rounded-full flex items-center justify-center shadow-sm cursor-pointer"
+              className="w-9 h-9 bg-indigo-600 hover:bg-indigo-700 rounded-full flex items-center justify-center shadow-xs cursor-pointer transition-colors"
             >
               <User className="w-4 h-4 text-white" />
             </motion.button>

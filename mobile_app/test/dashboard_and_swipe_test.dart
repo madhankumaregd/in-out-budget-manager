@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile_app/core/constants/app_colors.dart';
 import 'package:mobile_app/core/constants/app_constants.dart';
 import 'package:mobile_app/core/utils/currency_formatter.dart';
 import 'package:mobile_app/models/account_model.dart';
@@ -21,6 +22,7 @@ import 'package:mobile_app/widgets/circular_theme_explosion.dart';
 import 'package:mobile_app/widgets/dashboard_detail_sheet.dart';
 import 'package:mobile_app/widgets/edit_profile_sheet.dart';
 import 'package:mobile_app/widgets/month_swipe_container.dart';
+import 'package:mobile_app/widgets/stat_card.dart';
 import 'package:mobile_app/widgets/swipe_dismiss_bottom_sheet.dart';
 import 'package:mobile_app/widgets/swipeable_nav_bar.dart';
 
@@ -1101,6 +1103,97 @@ void main() {
         expect(pillReturnedLeft, closeTo(pillTab0Left, 0.5));
       },
     );
+  });
+
+  group('Humanized Theme, Typography Scale & Accessible Color Tokens', () {
+    test('ThemeProvider persists manual Text Size options across SharedPreferences', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = ThemeProvider();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(provider.textScaleOption, AppTextScaleOption.standard);
+      expect(provider.textScale, 1.0);
+
+      await provider.setTextScaleOption(AppTextScaleOption.comfortable);
+      expect(provider.textScaleOption, AppTextScaleOption.comfortable);
+      expect(provider.textScale, 1.15);
+
+      final reloaded = ThemeProvider();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(reloaded.textScaleOption, AppTextScaleOption.comfortable);
+      expect(reloaded.textScale, 1.15);
+    });
+
+    test('separates semantic hues cleanly and avoids harsh pure black nav bars', () {
+      expect(AppColors.transfer(false), isNot(equals(AppColors.accent(false))));
+      expect(AppColors.transfer(true), isNot(equals(AppColors.accent(true))));
+      expect(AppColors.income(false), isNot(equals(AppColors.expense(false))));
+      expect(AppColors.navBar(true), isNot(equals(Colors.black)));
+      expect(AppColors.darkScaffoldBg, isNot(equals(Colors.black)));
+    });
+
+    testWidgets('StatCard hero & tonal cards render cleanly at 1.30x Extra Large text scale',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 740),
+              textScaler: TextScaler.linear(1.30),
+            ),
+            child: Scaffold(
+              body: Column(
+                children: [
+                  StatCard(
+                    title: 'Total Balance',
+                    amountText: '₹1,45,800.00',
+                    subtitle: 'Across 3 accounts',
+                    icon: Icons.account_balance_wallet_rounded,
+                    gradient: AppColors.balanceCardGradient,
+                    isHero: true,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StatCard(
+                          title: 'Income (Dec)',
+                          amountText: '+₹65,000',
+                          subtitle: 'From 4 txns',
+                          icon: Icons.trending_up_rounded,
+                          gradient: AppColors.incomeCardGradient,
+                          useTonalSurface: true,
+                          accentColor: AppColors.income(false),
+                          iconTintColor: AppColors.incomeTint(false),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: StatCard(
+                          title: 'Expense (Dec)',
+                          amountText: '-₹24,200',
+                          subtitle: 'From 12 txns',
+                          icon: Icons.trending_down_rounded,
+                          gradient: AppColors.expenseCardGradient,
+                          useTonalSurface: true,
+                          accentColor: AppColors.expense(false),
+                          iconTintColor: AppColors.expenseTint(false),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹1,45,800.00'), findsOneWidget);
+      expect(find.text('+₹65,000'), findsOneWidget);
+      expect(find.text('-₹24,200'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 

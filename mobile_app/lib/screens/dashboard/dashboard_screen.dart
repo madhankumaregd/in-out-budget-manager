@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/account_model.dart';
 import '../../providers/auth_provider.dart';
@@ -182,10 +183,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-    final textPrimaryColor = isDark ? Colors.white : AppColors.textPrimary;
-    final textSecondaryColor = isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary;
+    final cardBg = AppColors.surface(isDark);
+    final cardBorder = AppColors.border(isDark);
+    final textPrimaryColor = AppColors.textMain(isDark);
+    final textSecondaryColor = AppColors.textSub(isDark);
 
     final currency = auth.currencySymbol;
     final userName = auth.userProfile?.displayName.isNotEmpty == true
@@ -238,24 +239,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           Text(
                             'Welcome back, ',
-                            style: TextStyle(
+                            style: AppTypography.heading(
                               fontSize: 22,
-                              fontWeight: FontWeight.bold,
                               color: textPrimaryColor,
                             ),
                           ),
                           Flexible(
-                            child: ShaderMask(
-                              shaderCallback: (bounds) =>
-                                  AppColors.primaryGradient.createShader(bounds),
-                              child: Text(
-                                userName,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
+                            child: Text(
+                              userName,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.heading(
+                                fontSize: 22,
+                                color: AppColors.accent(isDark),
                               ),
                             ),
                           ),
@@ -276,13 +271,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Stat Cards (Total Balance, Income current month, Expense current month)
+            // Stat Cards (Total Balance Hero + Tonal Income / Expense)
             StatCard(
               title: 'Total Balance',
               amountText: CurrencyFormatter.format(totalBalance, symbol: currency),
               subtitle: 'Across ${accounts.length} accounts',
               icon: Icons.account_balance_wallet_rounded,
               gradient: AppColors.balanceCardGradient,
+              isHero: true,
               onTap: () => _showDetailSheet(context, 'accounts'),
             ),
             const SizedBox(height: 12),
@@ -352,12 +348,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         color: AppColors.primaryPurple.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Jump to Current Month',
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryPurple,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accent(isDark),
                         ),
                       ),
                     ),
@@ -400,6 +396,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           subtitle: 'From ${monthIncomeTxs.length} txns',
                           icon: Icons.trending_up_rounded,
                           gradient: AppColors.incomeCardGradient,
+                          useTonalSurface: true,
+                          accentColor: AppColors.income(isDark),
+                          iconTintColor: AppColors.incomeTint(isDark),
                           onTap: () => _showDetailSheet(
                             context,
                             'income',
@@ -416,6 +415,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           subtitle: 'From ${monthExpenseTxs.length} txns',
                           icon: Icons.trending_down_rounded,
                           gradient: AppColors.expenseCardGradient,
+                          useTonalSurface: true,
+                          accentColor: AppColors.expense(isDark),
+                          iconTintColor: AppColors.expenseTint(isDark),
                           onTap: () => _showDetailSheet(
                             context,
                             'expense',
@@ -450,8 +452,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     child: _buildActionButton(
                       icon: Icons.arrow_upward_rounded,
-                      color: AppColors.incomeGreen,
-                      bgColor: AppColors.incomeBg,
+                      color: AppColors.income(isDark),
+                      bgColor: AppColors.incomeTint(isDark),
                       label: 'Income',
                       onTap: () => _showAddTransaction(context, 'income'),
                       isDark: isDark,
@@ -462,8 +464,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     child: _buildActionButton(
                       icon: Icons.arrow_downward_rounded,
-                      color: AppColors.expenseRed,
-                      bgColor: AppColors.expenseBg,
+                      color: AppColors.expense(isDark),
+                      bgColor: AppColors.expenseTint(isDark),
                       label: 'Expense',
                       onTap: () => _showAddTransaction(context, 'expense'),
                       isDark: isDark,
@@ -474,8 +476,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Expanded(
                     child: _buildActionButton(
                       icon: Icons.swap_horiz_rounded,
-                      color: AppColors.transferBlue,
-                      bgColor: AppColors.transferBg,
+                      color: AppColors.transfer(isDark),
+                      bgColor: AppColors.transferTint(isDark),
                       label: 'Transfer',
                       onTap: () => _showTransfer(context),
                       isDark: isDark,
@@ -548,9 +550,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade50,
+            color: AppColors.surfaceElevated(isDark),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : Colors.grey.shade100),
+            border: Border.all(color: AppColors.border(isDark)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -559,7 +561,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? color.withValues(alpha: 0.18) : bgColor,
+                  color: bgColor,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: color, size: 20),
@@ -753,16 +755,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         Text(
                           'Spending by Category',
-                          style: TextStyle(
+                          style: AppTypography.sectionTitle(
                             fontSize: 17,
-                            fontWeight: FontWeight.bold,
                             color: textPrimaryColor,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '$monthName · Tap for history',
-                          style: TextStyle(fontSize: 11, color: textSecondaryColor),
+                          style: TextStyle(fontSize: 12, color: AppColors.textHint(isDark)),
                         ),
                       ],
                     ),
@@ -989,9 +990,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade50,
+                        color: AppColors.surfaceElevated(isDark),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : Colors.grey.shade200),
+                        border: Border.all(color: AppColors.border(isDark)),
                       ),
                       child: Row(
                         children: [
@@ -999,13 +1000,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: AppColors.primaryIndigo.withValues(alpha: 0.08),
+                              color: AppColors.accentTint(isDark),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.account_balance_rounded,
                               size: 20,
-                              color: AppColors.primaryIndigo,
+                              color: AppColors.accent(isDark),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1015,18 +1016,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               children: [
                                 Text(
                                   acc.name,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
+                                  style: AppTypography.body(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
                                     color: textPrimaryColor,
                                   ),
                                 ),
                                 Text(
                                   acc.type.replaceAll('_', ' ').toUpperCase(),
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: textSecondaryColor,
+                                    color: AppColors.textHint(isDark),
                                   ),
                                 ),
                               ],
@@ -1034,14 +1035,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           Text(
                             CurrencyFormatter.format(acc.balance, symbol: currency),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryIndigo,
+                            style: AppTypography.amount(
+                              fontSize: 15.5,
+                              color: textPrimaryColor,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded, size: 18, color: Colors.grey.shade400),
+                          Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textHint(isDark)),
                         ],
                       ),
                     ),

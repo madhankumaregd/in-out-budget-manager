@@ -1,12 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// User-selectable typography scale presets for readability adaptability.
+enum AppTextScaleOption {
+  compact('Compact', 0.90),
+  standard('Default', 1.00),
+  comfortable('Large', 1.15),
+  extraLarge('Extra', 1.30);
+
+  final String label;
+  final double scale;
+  const AppTextScaleOption(this.label, this.scale);
+
+  String get percentageLabel => '${(scale * 100).round()}%';
+
+  static AppTextScaleOption fromName(String? raw) {
+    switch (raw) {
+      case 'compact':
+        return AppTextScaleOption.compact;
+      case 'comfortable':
+        return AppTextScaleOption.comfortable;
+      case 'extraLarge':
+        return AppTextScaleOption.extraLarge;
+      case 'standard':
+      default:
+        return AppTextScaleOption.standard;
+    }
+  }
+}
+
 class ThemeProvider extends ChangeNotifier {
   static const String _prefKey = 'app_theme_mode';
+  static const String _textScalePrefKey = 'app_text_scale';
+
   ThemeMode _themeMode = ThemeMode.light;
+  AppTextScaleOption _textScaleOption = AppTextScaleOption.standard;
   bool? _transitionOverlayDarkOverride;
 
   ThemeMode get themeMode => _themeMode;
+  AppTextScaleOption get textScaleOption => _textScaleOption;
+  double get textScale => _textScaleOption.scale;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
   bool get isEffectiveDark {
@@ -34,10 +67,10 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   ThemeProvider() {
-    _loadThemeMode();
+    _loadPreferences();
   }
 
-  Future<void> _loadThemeMode() async {
+  Future<void> _loadPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_prefKey);
@@ -48,6 +81,9 @@ class ThemeProvider extends ChangeNotifier {
       } else {
         _themeMode = ThemeMode.light;
       }
+
+      _textScaleOption =
+          AppTextScaleOption.fromName(prefs.getString(_textScalePrefKey));
       notifyListeners();
     } catch (_) {}
   }
@@ -61,6 +97,16 @@ class ThemeProvider extends ChangeNotifier {
       if (mode == ThemeMode.dark) val = 'dark';
       if (mode == ThemeMode.system) val = 'system';
       await prefs.setString(_prefKey, val);
+    } catch (_) {}
+  }
+
+  Future<void> setTextScaleOption(AppTextScaleOption option) async {
+    if (_textScaleOption == option) return;
+    _textScaleOption = option;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_textScalePrefKey, option.name);
     } catch (_) {}
   }
 

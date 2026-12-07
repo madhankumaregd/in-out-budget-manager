@@ -43,6 +43,15 @@ const Accounts = () => {
   const [selectedDetailAccount, setSelectedDetailAccount] = useState(null);
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+  const [textScale, setTextScale] = useState(() => localStorage.getItem("in_out_text_scale") || "1");
+
+  useEffect(() => {
+    localStorage.setItem("in_out_text_scale", textScale);
+    document.documentElement?.style.setProperty(
+      "font-size",
+      `${Math.round(16 * parseFloat(textScale) * 10) / 10}px`
+    );
+  }, [textScale]);
 
   const fetchData = useCallback(async () => {
     if (!currentUser) return;
@@ -225,11 +234,39 @@ const Accounts = () => {
             <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
               <CreditCard className="w-4 h-4 text-indigo-600" />
               <div className="truncate">
-                <p className="text-[11px] text-gray-400 font-medium">Currency</p>
+                <p className="text-[11px] text-gray-500 font-medium">Currency</p>
                 <p className="text-sm font-semibold text-gray-800 truncate">
                   {userProfile?.currency || "INR"} ({currencySymbol})
                 </p>
               </div>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-gray-800">Text Size</p>
+              <p className="text-xs text-gray-500">Adjust overall interface text scale for readability</p>
+            </div>
+            <div className="inline-flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl">
+              {[
+                { label: "Compact", value: "0.9" },
+                { label: "Default", value: "1" },
+                { label: "Large", value: "1.15" },
+                { label: "Extra", value: "1.25" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTextScale(opt.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    textScale === opt.value
+                      ? "bg-white text-indigo-600 shadow-xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
         </motion.div>
@@ -284,14 +321,14 @@ const Accounts = () => {
                       className="md:hidden p-4 flex items-center justify-between cursor-pointer active:bg-gray-50 transition-colors"
                     >
                       <div className="flex items-center space-x-3.5">
-                        <div className="w-11 h-11 bg-gradient-to-br from-violet-50 to-purple-50 rounded-xl flex items-center justify-center shrink-0 border border-violet-100">
-                          <Icon className="w-5 h-5 text-violet-600" />
+                        <div className="w-11 h-11 bg-indigo-50 rounded-xl flex items-center justify-center shrink-0 border border-indigo-100">
+                          <Icon className="w-5 h-5 text-indigo-600" />
                         </div>
                         <div>
-                          <h3 className="font-bold text-gray-800 text-base">
+                          <h3 className="font-semibold text-slate-900 text-base">
                             {account.name}
                           </h3>
-                          <p className="text-xs text-gray-400 capitalize">
+                          <p className="text-xs text-slate-500 capitalize">
                             {account.type?.replace("_", " ")}
                           </p>
                         </div>
@@ -299,7 +336,7 @@ const Accounts = () => {
 
                       <div className="flex items-center space-x-2">
                         {/* Just Account Value */}
-                        <p className="text-xl font-extrabold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+                        <p className="text-lg font-bold font-display tabular-nums text-slate-900">
                           {currencySymbol}
                           {account.balance?.toLocaleString("en-IN", {
                             minimumFractionDigits: 2,
