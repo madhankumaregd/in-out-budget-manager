@@ -41,6 +41,7 @@ class NotificationService {
   static const int daily7PmNotificationId = 70019;
   static const int weeklySummaryNotificationId = 70021;
   static const int weeklyLowBalanceNotificationId = 70022;
+  static const int sessionExpiredNotificationId = 70023;
   static const int _maxCachedNotifications = 200;
 
   static const String openAddTransactionPayload = 'open_add_transaction';
@@ -220,7 +221,7 @@ class NotificationService {
     required String title,
     required String body,
     required DateTime localDateTime,
-    required DateTimeComponents matchComponent,
+    DateTimeComponents? matchComponent,
     required String payload,
   }) async {
     try {
@@ -359,6 +360,15 @@ class NotificationService {
             enableVibration: true,
             playSound: true,
           ),
+          AndroidNotificationChannel(
+            'in_out_session_security',
+            'Session & Security Alerts',
+            description:
+                'Alerts when your session expires after 7 days of continuous inactivity',
+            importance: Importance.max,
+            enableVibration: true,
+            playSound: true,
+          ),
         ];
 
         for (final channel in channels) {
@@ -451,6 +461,83 @@ class NotificationService {
         .map((a) => '${a.name} ($currencySymbol${a.balance.toStringAsFixed(2)})')
         .join(', ');
     return '${lowAccounts.length} accounts below $currencySymbol 1,000: $list.';
+  }
+
+  /// Schedules a one-shot local reminder 7 days after last activity if the user
+  /// does not open the app continuously for 7 days.
+  Future<void> scheduleSessionExpiryNotification({
+    required DateTime expiresAt,
+  }) async {
+    if (!expiresAt.isAfter(DateTime.now())) return;
+    await _scheduleOfflineAlarm(
+      id: sessionExpiredNotificationId,
+      channelId: 'in_out_session_security',
+      channelName: 'Session & Security Alerts',
+      channelDescription:
+          'Alerts when your session expires after 7 days of continuous inactivity',
+      title: 'Session Expired',
+      body:
+          'You have not used IN & OUT for 7 days. Log in again to continue.',
+      localDateTime: expiresAt,
+      payload: 'session_expired',
+    );
+  }
+
+  Future<void> cancelSessionExpiryNotification() async {
+    try {
+      if (_isLocalInitialized) {
+        await _localNotifications.cancel(id: sessionExpiredNotificationId);
+      }
+    } catch (_) {}
+  }
+
+  /// Fires an immediate heads-up OS notification and records an in-app history
+  /// entry when a user is signed out due to 7-day inactivity.
+  Future<void> notifySessionExpired(String userId) async {
+    const title = 'Session Expired';
+    const body =
+        'Your session expired after 7 days without activity. Please log in again to continue.';
+
+    await showSystemNotification(
+      id: sessionExpiredNotificationId,
+      title: title,
+      body: body,
+      payload: 'session_expired',
+    );
+
+    if (userId.isEmpty) return;
+    final now = DateTime.now();
+    final dayStr = DateFormat('yyyy-MM-dd').format(now);
+    final docId = 'session_expired_$dayStr';
+
+    final model = NotificationModel(
+      id: docId,
+      title: title,
+      message: body,
+      type: 'session_expired',
+      severity: 'warning',
+      read: false,
+      createdAt: now,
+      metadata: {'date': dayStr, 'pendingSync': true},
+    );
+    await _upsertLocalCache(userId, model);
+
+    try {
+      await _userNotificationsRef(userId)
+          .doc(docId)
+          .set({
+            'title': title,
+            'message': body,
+            'type': 'session_expired',
+            'severity': 'warning',
+            'read': false,
+            'createdAt': Timestamp.fromDate(now),
+            'metadata': {'date': dayStr},
+          })
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Safe offline/pre-signout fallback
+    }
   }
 
   /// Explicitly prompt user for Android 13+ / iOS permissions and re-arm daily alarm.

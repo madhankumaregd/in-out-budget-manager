@@ -25,7 +25,7 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
 | **Mobile App (Android & iOS)** | Flutter (`Dart ^3.12.1`), Material 3, Provider `6.1` | Single codebase compiled natively to ARM64 (Android) and iOS (`15.0+` deployment target) |
 | **Charts & Formatting** | Recharts `3.8` (Web), FL Chart `1.3` (Mobile), `intl` / `date-fns` | Balance trend line charts, donut category breakdowns, monthly comparison bars, compact INR/currency formatting |
 | **Authentication & Database** | Firebase Auth (`firebase_auth 7.0`, Google Sign-In), Cloud Firestore (`cloud_firestore 7.1`) | Email/password & native Google OAuth, real-time offline-capable listeners, atomic transactions & `WriteBatch` |
-| **Local Notifications & Storage** | `flutter_local_notifications 23.0`, `timezone 0.11` (`latest_10y`), `shared_preferences 2.5` | Offline 7:00 PM daily reminder, Saturday alerts, persistent notification inbox, local rate-limit tracking |
+| **Local Security, Notifications & Storage** | `local_auth 3.0`, `flutter_local_notifications 23.0`, `timezone 0.11` (`latest_10y`), `shared_preferences 2.5` | Device App Lock (biometrics/pattern/PIN/password), 7-day inactivity timeout, offline 7 PM & weekly alarms, persistent inbox |
 | **Serverless REST API** | Vercel Serverless Function (`api/index.js`, Node.js ESM) | API-key authenticated endpoints with CORS allowlisting, atomic transactions, and rate limiting |
 
 ---
@@ -38,18 +38,22 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
   - Native **Google Sign-In** on Android (without external browser redirect) and OAuth popup on Web.
   - Guided multi-step onboarding (email verification, phone number with country code, profile/currency setup).
   - Real-time admin deactivation handling verified against Firestore server (prevents stale offline cache lockouts).
+  - **7-Day Inactivity Auto-Logout**: Automatically signs out sessions left unused for **7 continuous days**, fires a `"Session Expired"` system/history notification, and displays a re-login notice banner on restart (active usage resets the 7-day timer).
+  - **Optional Device App Lock**: Toggle inside **Accounts → App Lock** protecting app entry using device biometrics, pattern, PIN, or password (`local_auth`) on startup and when returning after **1 minute or more** away in background (`< 1 minute` app switching stays unlocked).
 - **Dashboard & Financial Insights**:
   - Total net worth across all accounts plus current-month **Income**, **Expense**, **Category Spending Donut**, and **Monthly Summary Bar Chart** (excluding opening `"Initial Balance"` deposits from earned income stats).
   - Interactive popup sheets/modals with swipe-left/right month navigation (`DashboardDetailSheet`, `CategorySpendingSheet`, `MonthlySummarySheet`, `AccountDetailSheet`).
 - **Multi-Account & Transfer Engine**:
   - Supports **Bank Account**, **Savings Account**, **Credit Card**, **Cash Wallet**, **Investment**, and **Other** account types.
   - Atomic Firestore **Transfers** (and multi-account split transfers on Web), overdraft prevention, daily right-aligned account balance trend graphs, edit/delete (soft-delete to Trash), and zero-balance deletion guard.
-- **Transactions Manager**:
+- **Transactions & Category Manager**:
   - Seamless horizontal month swipe navigation synchronized with the month header, search bar, type/account filters, custom date range picker, and monthly **Income vs. Expense Category Analysis** modal (`MonthAnalysisSheet` on Mobile).
+  - **Custom & Editable Categories (Mobile & Web)**: Create new categories or rename any existing default/custom Income or Expense category (`CategoryManagerDialog` / `CategoryField`), automatically syncing the updated category across all matching active and trashed Firestore transactions.
+  - **Popup Ergonomics (Mobile)**: Below-box anchored dropdown lists (`AnchoredDropdownField`) and edit bottom sheets (`SwipeDismissBottomSheet`) that open at 80% height and smoothly glide to 100% when typing starts.
   - Pull-to-refresh server sync across Dashboard, Transactions, and Accounts.
 - **Notifications & Reminders**:
   - Persistent in-app notification sheet with severity filtering and tap-to-open quick transaction entry.
-  - Local offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), and **Saturday 9:00 PM Weekly Summary** with Android (`androidx`/boot receivers) & iOS `UNUserNotificationCenter` support.
+  - Local offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), **Saturday 9:00 PM Weekly Summary**, and **7-Day Session Expiry alert** with Android (`androidx`/boot receivers) & iOS `UNUserNotificationCenter` support.
 - **Adaptive Themes & Compact Layout (Mobile)**:
   - Smooth radial Light / Dark / System theme burst animation (`ThemeExplosionEffect`) synchronized with transparent status bars (`effectiveSystemOverlayDark`).
   - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls (Logo/Home trigger, Notification Bell, Bottom Nav) clean and legible.
@@ -85,7 +89,9 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
 - **Hardened Admin Authentication**:
   - Requires real Firebase Auth credentials (Email/Password or verified Google Sign-In session) — no hardcoded bypass passwords, anonymous auth backdoors, or unsigned `localStorage` sessions.
   - Critical Danger Zone actions require password re-authentication or Google re-verification.
-- **Anti-Spam & Validation Guards**:
+- **Anti-Spam, Session & Device Security**:
+  - Optional **App Lock** (`AppLockProvider`, `SessionSecurityService`) via `FlutterFragmentActivity` + `USE_BIOMETRIC` (Android) / `NSFaceIDUsageDescription` (iOS) enforcing device biometrics or screen lock on cold launch and `>= 1 minute` away returns.
+  - **7-Day Continuous Inactivity Auto-Logout** (`AuthProvider` + `NotificationService`) signing out stale inactive sessions cleanly and alerting the user.
   - 20 transactions / 30-minute sliding-window limiter with 1-hour cooldown (`SharedPreferences` on Mobile, `localStorage` on Web).
   - Non-corrupting XSS sanitization stripping `<script>`, HTML tags, `javascript:` URIs, and inline event handlers cleanly without mangling `&` or apostrophes into HTML entities.
 
@@ -143,7 +149,7 @@ flutter test
 Build the compact obfuscated ARM64 release APK and replace it in `output/apk/`:
 ```bash
 flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/app/outputs/symbols
-cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../output/apk/app-arm64-v8a-release.apk
+cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../output/apk/In-Out.apk
 ```
 > **Play Store Signing Note**: `mobile_app/android/app/build.gradle.kts` uses debug signing for local APK sideloading; configure a release keystore via `android/key.properties` before distributing on Google Play.
 
@@ -183,5 +189,5 @@ in-out-budget-manager/
 │   ├── android/                 # Android Gradle (R8 full mode, ABI splits, KEEP rules)
 │   ├── ios/                     # iOS Runner (Podfile 15.0+, AppDelegate UNUserNotificationCenter, branded icons)
 │   └── test/                    # Flutter unit & widget regression tests
-└── output/apk/                  # Ready-to-install ARM64 release APK
+└── output/apk/                  # Ready-to-install ARM64 release APK (In-Out.apk)
 ```

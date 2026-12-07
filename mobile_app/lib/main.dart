@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,12 +7,14 @@ import 'firebase_options.dart';
 
 import 'core/constants/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/app_lock_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/admin_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/notification_provider.dart';
 import 'services/notification_service.dart';
+import 'widgets/app_lock_screen.dart';
 
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/onboarding_screen.dart';
@@ -40,6 +43,7 @@ class InOutBudgetApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AppLockProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProxyProvider<AuthProvider, BudgetProvider>(
           create: (_) => BudgetProvider(),
@@ -79,6 +83,8 @@ class InOutBudgetApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
             home: const AuthWrapper(),
+            builder: (context, child) =>
+                _AppSecurityShell(child: child ?? const SizedBox.shrink()),
             routes: {
               '/auth': (context) => const AuthWrapper(),
               '/login': (context) => const LoginScreen(),
@@ -104,15 +110,6 @@ class AuthWrapper extends StatefulWidget {
 }
 
 class _AuthWrapperState extends State<AuthWrapper> {
-  @override
-  void initState() {
-    super.initState();
-    // Prompt for Android 13+ and iOS notification permission on first launch/install
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      NotificationService.instance.requestNotificationPermission();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -267,6 +264,99 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
     // Authenticated & ready
     return const MainNavigationScreen();
+  }
+}
+
+/// Observes lifecycle transitions and user pointer activity across the whole app
+/// to enforce 7-day inactivity session expiry and App Lock (with 1-min grace period).
+class _AppSecurityShell extends StatefulWidget {
+  final Widget child;
+  const _AppSecurityShell({required this.child});
+
+  @override
+  State<_AppSecurityShell> createState() => _AppSecurityShellState();
+}
+
+class _AppSecurityShellState extends State<_AppSecurityShell>
+    with WidgetsBindingObserver {
+  bool _requestedNotifPerm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final appLock = context.read<AppLockProvider>();
+
+    if (state == AppLifecycleState.paused) {
+      appLock.onAppPaused();
+      if (!appLock.shouldBlockScreen) {
+        auth.touchUserActivity(force: true);
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_handleResume(auth, appLock));
+    }
+  }
+
+  Future<void> _handleResume(
+    AuthProvider auth,
+    AppLockProvider appLock,
+  ) async {
+    final expired = await auth.checkInactivityAndExpireIfNeeded();
+    if (!expired && mounted) {
+      auth.touchUserActivity(force: true);
+    }
+    if (mounted) {
+      await appLock.onAppResumed();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appLock = context.watch<AppLockProvider>();
+    final blocked = appLock.shouldBlockScreen;
+
+    if (appLock.isInitialized && !blocked && !_requestedNotifPerm) {
+      _requestedNotifPerm = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          NotificationService.instance.requestNotificationPermission();
+        }
+      });
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) {
+        if (!blocked) {
+          context.read<AuthProvider>().touchUserActivity();
+        }
+      },
+      child: Stack(
+        children: [
+          Visibility(
+            visible: !blocked,
+            maintainState: true,
+            child: widget.child,
+          ),
+          if (blocked)
+            const Positioned.fill(
+              child: AppLockScreen(),
+            ),
+        ],
+      ),
+    );
   }
 }
 

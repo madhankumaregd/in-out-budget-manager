@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';
+import '../providers/app_lock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/budget_provider.dart';
@@ -42,7 +43,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     _tabIndexNotifier = ValueNotifier<int>(widget.initialIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (!mounted) return;
+      bool blocked = false;
+      try {
+        blocked = context.read<AppLockProvider>().shouldBlockScreen;
+      } catch (_) {
+        blocked = false;
+      }
+      if (!blocked) {
         context.read<NotificationProvider>().requestPermission();
       }
     });

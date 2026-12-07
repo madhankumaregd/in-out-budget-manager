@@ -175,6 +175,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final double cardVPad = isCompact ? 22 : 34;
     final double logoSize = isCompact ? 56 : 72;
 
+    AuthProvider? watchedAuth;
+    try {
+      watchedAuth = context.watch<AuthProvider>();
+    } catch (_) {
+      watchedAuth = null;
+    }
+    final showSessionExpired = watchedAuth?.sessionExpiredNotice ?? false;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -258,6 +266,51 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
 
                     SizedBox(height: isCompact ? 16 : 24),
+
+                    // ── Session Expired Alert (after 7 days inactivity) ──
+                    if (showSessionExpired)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_off_rounded,
+                              color: Color(0xFFD97706),
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Session expired after 7 days without use. Please log in again to continue.',
+                                style: TextStyle(
+                                  color: Color(0xFF92400E),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => context
+                                  .read<AuthProvider>()
+                                  .dismissSessionExpiredNotice(),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: Color(0xFF92400E),
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: 'Dismiss',
+                            ),
+                          ],
+                        ),
+                      ),
 
                     // ── Error Alert ──
                     if (_localError != null)

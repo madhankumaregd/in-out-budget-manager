@@ -1,6 +1,6 @@
 # IN & OUT Budget Manager (Flutter — Android & iOS)
 
-Cross-platform Flutter client for the **IN & OUT** personal finance platform (`Firebase Auth`, `Cloud Firestore`, `Provider`, `fl_chart`, `flutter_local_notifications`).
+Cross-platform Flutter client for the **IN & OUT** personal finance platform (`Firebase Auth`, `Cloud Firestore`, `Provider`, `fl_chart`, `local_auth`, `flutter_local_notifications`).
 
 For full system architecture, security rules, Web setup, API documentation, and size optimizations, see the root [README.md](../README.md).
 

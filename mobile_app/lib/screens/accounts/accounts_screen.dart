@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/account_model.dart';
+import '../../providers/app_lock_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/budget_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -160,6 +161,12 @@ class AccountsScreen extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final budget = context.watch<BudgetProvider>();
     final themeProv = context.watch<ThemeProvider>();
+    AppLockProvider? appLock;
+    try {
+      appLock = context.watch<AppLockProvider>();
+    } catch (_) {
+      appLock = null;
+    }
     final isDark = themeProv.isDark(context);
 
     final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
@@ -195,7 +202,22 @@ class AccountsScreen extends StatelessWidget {
 
             // ── Theme / Appearance Section ───────────────────────────
             _buildThemeSettingsSection(context, themeProv, isDark, cardBg, cardBorder, textPrimaryColor, textSecondaryColor),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+
+            // ── Security & App Lock Section ──────────────────────────
+            if (appLock != null) ...[
+              _buildSecuritySettingsSection(
+                context,
+                appLock,
+                isDark,
+                cardBg,
+                cardBorder,
+                textPrimaryColor,
+                textSecondaryColor,
+              ),
+              const SizedBox(height: 24),
+            ] else
+              const SizedBox(height: 4),
 
             // ── Your Accounts Header ─────────────────────────────────
             Row(
@@ -537,6 +559,131 @@ class AccountsScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSecuritySettingsSection(
+    BuildContext context,
+    AppLockProvider appLock,
+    bool isDark,
+    Color cardBg,
+    Color cardBorder,
+    Color textPrimaryColor,
+    Color textSecondaryColor,
+  ) {
+    final enabled = appLock.isEnabled;
+    final busy = appLock.isAuthenticating;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: cardBg == Colors.white ? 0.04 : 0.2),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: (enabled ? AppColors.incomeGreen : AppColors.primaryIndigo)
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              enabled ? Icons.lock_rounded : Icons.fingerprint_rounded,
+              size: 22,
+              color: enabled ? AppColors.incomeGreen : AppColors.primaryIndigo,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'App Lock',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimaryColor,
+                      ),
+                    ),
+                    if (enabled) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.incomeGreen.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Active',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.incomeGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Require biometrics, pattern, PIN, or password on launch & after 1 min away',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: textSecondaryColor,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            value: enabled,
+            activeThumbColor: AppColors.primaryIndigo,
+            activeTrackColor: AppColors.primaryIndigo.withValues(alpha: 0.45),
+            onChanged: busy
+                ? null
+                : (val) async {
+                    final res = await appLock.setEnabled(val);
+                    if (!context.mounted) return;
+                    if (res.error != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(res.error!),
+                          backgroundColor: AppColors.expenseRed,
+                        ),
+                      );
+                    } else if (res.enabled == val) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            val
+                                ? 'App Lock enabled (biometrics / pattern / PIN, 1 min grace).'
+                                : 'App Lock disabled.',
+                          ),
+                          backgroundColor: AppColors.incomeGreen,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  },
+          ),
+        ],
+      ),
     );
   }
 

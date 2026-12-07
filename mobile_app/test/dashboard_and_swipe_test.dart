@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_app/core/constants/app_constants.dart';
 import 'package:mobile_app/core/utils/currency_formatter.dart';
 import 'package:mobile_app/models/account_model.dart';
 import 'package:mobile_app/models/notification_model.dart';
 import 'package:mobile_app/models/transaction_model.dart';
 import 'package:mobile_app/models/user_profile_model.dart';
+import 'package:mobile_app/providers/app_lock_provider.dart';
 import 'package:mobile_app/providers/budget_provider.dart';
 import 'package:mobile_app/providers/theme_provider.dart';
 import 'package:mobile_app/screens/auth/login_screen.dart';
 import 'package:mobile_app/services/notification_service.dart';
+import 'package:mobile_app/services/session_security_service.dart';
 import 'package:mobile_app/widgets/account_detail_sheet.dart';
 import 'package:mobile_app/widgets/anchored_dropdown_field.dart';
+import 'package:mobile_app/widgets/app_lock_screen.dart';
 import 'package:mobile_app/widgets/circular_theme_explosion.dart';
 import 'package:mobile_app/widgets/dashboard_detail_sheet.dart';
 import 'package:mobile_app/widgets/edit_profile_sheet.dart';
@@ -738,4 +742,192 @@ void main() {
       expect(step3.custom, isNot(contains('Restaurants')));
     });
   });
+
+  group('7-Day Continuous Inactivity Session Expiry', () {
+    test('expires only when >= 7 continuous days elapsed since last activity', () {
+      final lastActive = DateTime(2026, 12, 1, 10, 0);
+
+      expect(
+        SessionSecurityService.isInactiveSessionExpired(
+          lastActiveAt: null,
+          now: lastActive,
+        ),
+        isFalse,
+      );
+      expect(
+        SessionSecurityService.isInactiveSessionExpired(
+          lastActiveAt: lastActive,
+          now: lastActive.add(const Duration(days: 6, hours: 23, minutes: 59)),
+        ),
+        isFalse,
+      );
+      expect(
+        SessionSecurityService.isInactiveSessionExpired(
+          lastActiveAt: lastActive,
+          now: lastActive.add(const Duration(days: 7)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('persists and resets per-user activity timestamp and expired notice flag', () async {
+      SharedPreferences.setMockInitialValues({});
+      final svc = SessionSecurityService.forTesting();
+      final t1 = DateTime(2026, 12, 1, 9, 0);
+
+      await svc.recordActivity('u_1', now: t1, scheduleReminder: false);
+      expect(await svc.getLastActiveAt('u_1'), t1);
+
+      // Using the app on Day 4 resets inactivity window
+      final t2 = t1.add(const Duration(days: 4));
+      await svc.recordActivity('u_1', now: t2, scheduleReminder: false);
+      expect(
+        SessionSecurityService.isInactiveSessionExpired(
+          lastActiveAt: await svc.getLastActiveAt('u_1'),
+          now: t1.add(const Duration(days: 8)),
+        ),
+        isFalse,
+      );
+
+      await svc.setSessionExpiredFlag(true);
+      expect(await svc.getSessionExpiredFlag(), isTrue);
+      await svc.setSessionExpiredFlag(false);
+      expect(await svc.getSessionExpiredFlag(), isFalse);
+    });
+  });
+
+  group('App Lock & 1-Minute Background Grace Period', () {
+    test('allows < 1 minute away without locking and requires auth >= 1 minute', () {
+      final bgAt = DateTime(2026, 12, 7, 14, 0, 0);
+
+      expect(
+        SessionSecurityService.shouldRequireAppLockAfterBackground(
+          backgroundedAt: null,
+          now: bgAt,
+        ),
+        isFalse,
+      );
+      expect(
+        SessionSecurityService.shouldRequireAppLockAfterBackground(
+          backgroundedAt: bgAt,
+          now: bgAt.add(const Duration(seconds: 59)),
+        ),
+        isFalse,
+      );
+      expect(
+        SessionSecurityService.shouldRequireAppLockAfterBackground(
+          backgroundedAt: bgAt,
+          now: bgAt.add(const Duration(seconds: 60)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('AppLockProvider locks on start, skips lock < 1 min, locks >= 1 min, and gates toggle', () async {
+      DateTime fakeNow = DateTime(2026, 12, 7, 15, 0, 0);
+      final fakeSvc = _FakeSessionSecurityService(storedEnabled: true);
+      final lockProvider = AppLockProvider(
+        securityService: fakeSvc,
+        clock: () => fakeNow,
+        autoInit: true,
+      );
+
+      // Wait for async _init -> unlock attempt (set nextAuthResult false first so we inspect locked start)
+      fakeSvc.nextAuthResult = false;
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(lockProvider.isInitialized, isTrue);
+      expect(lockProvider.isEnabled, isTrue);
+      expect(lockProvider.isLocked, isTrue);
+      expect(lockProvider.shouldBlockScreen, isTrue);
+
+      // Authenticate succeeds on retry -> unlocked
+      fakeSvc.nextAuthResult = true;
+      expect(await lockProvider.unlock(), isTrue);
+      expect(lockProvider.shouldBlockScreen, isFalse);
+
+      // Background < 1 minute (45s) -> allowed seamlessly without locking
+      fakeNow = fakeNow.add(const Duration(seconds: 2));
+      lockProvider.onAppPaused(now: fakeNow);
+      fakeNow = fakeNow.add(const Duration(seconds: 45));
+      await lockProvider.onAppResumed(now: fakeNow);
+      expect(lockProvider.isLocked, isFalse);
+      expect(fakeSvc.authCallCount, 2); // No extra auth prompt!
+
+      // Background >= 1 minute (65s) -> locks & re-prompts auth
+      fakeNow = fakeNow.add(const Duration(seconds: 2));
+      lockProvider.onAppPaused(now: fakeNow);
+      fakeNow = fakeNow.add(const Duration(seconds: 65));
+      fakeSvc.nextAuthResult = false;
+      await lockProvider.onAppResumed(now: fakeNow);
+      expect(lockProvider.isLocked, isTrue);
+      expect(fakeSvc.authCallCount, 3);
+
+      // Disabling requires device verification; cancelled verification keeps App Lock ON
+      fakeSvc.nextAuthResult = false;
+      final failedDisable = await lockProvider.setEnabled(false);
+      expect(failedDisable.enabled, isTrue);
+
+      // Succeeding verification disables App Lock cleanly
+      fakeSvc.nextAuthResult = true;
+      final okDisable = await lockProvider.setEnabled(false);
+      expect(okDisable.enabled, isFalse);
+      expect(lockProvider.shouldBlockScreen, isFalse);
+    });
+
+    testWidgets('AppLockScreen displays unlock prompt and error notice cleanly',
+        (WidgetTester tester) async {
+      final fakeSvc = _FakeSessionSecurityService(storedEnabled: true)
+        ..nextAuthResult = false;
+      final provider = AppLockProvider(securityService: fakeSvc, autoInit: true);
+      await tester.pump();
+      await tester.pump();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppLockProvider>.value(
+          value: provider,
+          child: const MaterialApp(
+            home: AppLockScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('IN & OUT Locked'), findsOneWidget);
+      expect(find.text('Unlock App'), findsOneWidget);
+      expect(find.textContaining('cancelled'), findsOneWidget);
+    });
+  });
+}
+
+class _FakeSessionSecurityService extends SessionSecurityService {
+  bool storedEnabled;
+  bool nextAuthResult = true;
+  int authCallCount = 0;
+
+  _FakeSessionSecurityService({
+    required this.storedEnabled,
+  }) : super.forTesting();
+
+  @override
+  Future<bool> isAppLockEnabled() async => storedEnabled;
+
+  @override
+  Future<void> setAppLockEnabled(bool enabled) async {
+    storedEnabled = enabled;
+  }
+
+  @override
+  Future<bool> canAuthenticateWithDevice() async => true;
+
+  @override
+  Future<({bool authenticated, String? error})> authenticateWithDevice({
+    required String reason,
+  }) async {
+    authCallCount++;
+    return nextAuthResult
+        ? (authenticated: true, error: null)
+        : (authenticated: false, error: 'Authentication cancelled.');
+  }
 }

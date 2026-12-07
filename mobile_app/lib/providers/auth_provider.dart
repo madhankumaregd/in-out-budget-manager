@@ -4,12 +4,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../services/notification_service.dart';
+import '../services/session_security_service.dart';
 import '../models/user_profile_model.dart';
 import '../core/constants/app_constants.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   final FirestoreService _firestoreService = FirestoreService();
+  final SessionSecurityService _securityService = SessionSecurityService.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   User? _currentUser;
@@ -17,13 +20,17 @@ class AuthProvider extends ChangeNotifier {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<UserProfileModel?>? _profileSub;
   StreamSubscription<DocumentSnapshot>? _adminConfigSub;
+  Timer? _inactivityTimer;
   List<String> _authorizedAdmins = [AppConstants.defaultPrimaryAdmin.toLowerCase()];
 
   bool _isBootstrapping = true;
   bool _isLoading = false;
   bool _authOperationInProgress = false;
+  bool _checkingInactivity = false;
   String? _errorMessage;
   bool _accountDisabledNotice = false;
+  bool _sessionExpiredNotice = false;
+  DateTime? _lastActivityWriteAt;
 
   User? get currentUser => _currentUser;
   UserProfileModel? get userProfile => _userProfile;
@@ -32,6 +39,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated => _currentUser != null;
   String? get errorMessage => _errorMessage;
   bool get accountDisabledNotice => _accountDisabledNotice;
+  bool get sessionExpiredNotice => _sessionExpiredNotice;
   List<String> get authorizedAdmins => _authorizedAdmins;
 
   String get currencySymbol =>
@@ -67,6 +75,8 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _init() {
+    unawaited(_restoreSessionExpiredFlag());
+
     // Real-time synchronization of authorized admins list
     _adminConfigSub = _firestore
         .collection('adminConfig')
@@ -92,7 +102,7 @@ class AuthProvider extends ChangeNotifier {
       }
     }, onError: (_) {});
 
-    _authSub = _authService.authStateChanges.listen((user) {
+    _authSub = _authService.authStateChanges.listen((user) async {
       _currentUser = user;
       if (_authOperationInProgress) {
         return;
@@ -100,14 +110,119 @@ class AuthProvider extends ChangeNotifier {
       _profileSub?.cancel();
 
       if (user != null) {
+        final expired = await _checkAndHandleInactivity(user);
+        if (expired || _currentUser?.uid != user.uid) {
+          return;
+        }
         _attachProfileStream(user);
+        _startInactivityMonitor();
       } else {
+        _inactivityTimer?.cancel();
+        _inactivityTimer = null;
         _userProfile = null;
         _isBootstrapping = false;
         _isLoading = false;
         notifyListeners();
       }
     });
+  }
+
+  Future<void> _restoreSessionExpiredFlag() async {
+    final flagged = await _securityService.getSessionExpiredFlag();
+    if (flagged && _currentUser == null) {
+      _sessionExpiredNotice = true;
+      notifyListeners();
+    }
+  }
+
+  void _startInactivityMonitor() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => unawaited(checkInactivityAndExpireIfNeeded()),
+    );
+  }
+
+  Future<bool> _checkAndHandleInactivity(User user) async {
+    final now = DateTime.now();
+    final lastActive = await _securityService.getLastActiveAt(user.uid);
+    if (lastActive != null &&
+        SessionSecurityService.isInactiveSessionExpired(
+          lastActiveAt: lastActive,
+          now: now,
+        )) {
+      await _expireInactiveSession(user.uid);
+      return true;
+    }
+
+    await _markActivityRecorded(user.uid, now: now, force: true);
+    return false;
+  }
+
+  Future<bool> checkInactivityAndExpireIfNeeded() async {
+    final user = _currentUser;
+    if (user == null || _authOperationInProgress || _checkingInactivity) {
+      return false;
+    }
+    _checkingInactivity = true;
+    try {
+      final lastActive = await _securityService.getLastActiveAt(user.uid);
+      if (lastActive != null &&
+          SessionSecurityService.isInactiveSessionExpired(
+            lastActiveAt: lastActive,
+            now: DateTime.now(),
+          )) {
+        await _expireInactiveSession(user.uid);
+        return true;
+      }
+      return false;
+    } finally {
+      _checkingInactivity = false;
+    }
+  }
+
+  void touchUserActivity({bool force = false}) {
+    final user = _currentUser;
+    if (user == null || _authOperationInProgress) return;
+    final now = DateTime.now();
+    if (!force &&
+        _lastActivityWriteAt != null &&
+        now.difference(_lastActivityWriteAt!) < const Duration(seconds: 30)) {
+      return;
+    }
+    unawaited(_markActivityRecorded(user.uid, now: now, force: force));
+  }
+
+  Future<void> _markActivityRecorded(
+    String userId, {
+    DateTime? now,
+    bool force = false,
+  }) async {
+    final ts = now ?? DateTime.now();
+    if (!force &&
+        _lastActivityWriteAt != null &&
+        ts.difference(_lastActivityWriteAt!) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastActivityWriteAt = ts;
+    await _securityService.recordActivity(userId, now: ts);
+  }
+
+  Future<void> _expireInactiveSession(String userId) async {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+    _lastActivityWriteAt = null;
+    _sessionExpiredNotice = true;
+    await _securityService.setSessionExpiredFlag(true);
+    await _securityService.clearActivity(userId);
+    await NotificationService.instance.notifySessionExpired(userId);
+    await _safeForceSignOut();
+  }
+
+  Future<void> dismissSessionExpiredNotice() async {
+    _sessionExpiredNotice = false;
+    await _securityService.setSessionExpiredFlag(false);
+    notifyListeners();
   }
 
   void _attachProfileStream(User user) {
@@ -256,8 +371,12 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _accountDisabledNotice = false;
+    _sessionExpiredNotice = false;
+    unawaited(_securityService.setSessionExpiredFlag(false));
     _currentUser = user;
     _userProfile = serverProfile;
+    await _markActivityRecorded(user.uid, force: true);
+    _startInactivityMonitor();
     _attachProfileStream(user);
     _isBootstrapping = false;
     _isLoading = false;
@@ -269,6 +388,7 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _accountDisabledNotice = false;
+    _sessionExpiredNotice = false;
     notifyListeners();
 
     try {
@@ -304,6 +424,7 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _accountDisabledNotice = false;
+    _sessionExpiredNotice = false;
     notifyListeners();
 
     try {
@@ -348,6 +469,7 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _accountDisabledNotice = false;
+    _sessionExpiredNotice = false;
     notifyListeners();
 
     try {
@@ -359,6 +481,9 @@ class AuthProvider extends ChangeNotifier {
       final user = credential.user ?? _authService.currentUser;
       if (user != null) {
         _currentUser = user;
+        await _securityService.setSessionExpiredFlag(false);
+        await _markActivityRecorded(user.uid, force: true);
+        _startInactivityMonitor();
         _attachProfileStream(user);
       }
       _isLoading = false;
@@ -416,7 +541,17 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    final uid = _currentUser?.uid;
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+    _lastActivityWriteAt = null;
     _accountDisabledNotice = false;
+    _sessionExpiredNotice = false;
+    await _securityService.setSessionExpiredFlag(false);
+    if (uid != null && uid.isNotEmpty) {
+      await _securityService.clearActivity(uid);
+    }
+    await NotificationService.instance.cancelSessionExpiryNotification();
     await _safeForceSignOut();
   }
 
@@ -462,6 +597,7 @@ class AuthProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _inactivityTimer?.cancel();
     _adminConfigSub?.cancel();
     _authSub?.cancel();
     _profileSub?.cancel();
