@@ -18,9 +18,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-/* ─────────────────────────────────────────────────────────────
-   Single transaction row used inside the lists
-────────────────────────────────────────────────────────────── */
 const TxRow = ({ t, getAccountName, currencySymbol }) => {
   const isIncome = t.type === "income";
   const isExpense = t.type === "expense";
@@ -32,50 +29,50 @@ const TxRow = ({ t, getAccountName, currencySymbol }) => {
     : ArrowLeftRight;
 
   const colorClass = isIncome
-    ? "text-green-600"
+    ? "text-emerald-700 dark:text-emerald-400"
     : isExpense
-    ? "text-red-600"
-    : "text-blue-600";
+    ? "text-red-600 dark:text-red-400"
+    : "text-teal-700 dark:text-teal-400";
 
   const bgClass = isIncome
-    ? "bg-green-50"
+    ? "bg-emerald-50 dark:bg-emerald-500/15"
     : isExpense
-    ? "bg-red-50"
-    : "bg-blue-50";
+    ? "bg-red-50 dark:bg-red-500/15"
+    : "bg-teal-50 dark:bg-teal-500/15";
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+      className="flex items-center justify-between p-4 bg-white dark:bg-[#161B22] rounded-xl shadow-xs border border-slate-200/80 dark:border-[#272E3A] hover:shadow-md transition-shadow"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <div
           className={`w-9 h-9 rounded-full ${bgClass} flex items-center justify-center shrink-0`}
         >
           <TypeIcon className={`w-4 h-4 ${colorClass}`} />
         </div>
-        <div>
-          <p className="text-sm font-semibold text-gray-800">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
             {t.description || t.category || "—"}
           </p>
-          <p className="text-xs text-gray-400 mt-0.5">
-            {t.category && t.description ? t.category + " · " : ""}
+          <p className="text-xs text-slate-400 mt-0.5 truncate">
+            {t.category && t.description ? `${t.category} · ` : ""}
             {getAccountName(t.fromAccountId)}
-            {t.toAccountId ? ` → ${getAccountName(t.toAccountId)}` : ""}
+            {t.toAccountId ? ` -> ${getAccountName(t.toAccountId)}` : ""}
           </p>
         </div>
       </div>
       <div className="text-right shrink-0 ml-4">
-        <p className={`text-sm font-bold ${colorClass}`}>
+        <p className={`text-sm font-bold font-display tabular-nums ${colorClass}`}>
           {isIncome ? "+" : isExpense ? "−" : ""}
           {currencySymbol}
           {t.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
         </p>
-        <p className="text-xs text-gray-400 mt-0.5">
+        <p className="text-xs text-slate-400 mt-0.5">
           {t.date ? format(new Date(t.date), "MMM dd, yyyy") : "—"}
           {t.createdAt?.toDate
-            ? " · " + format(t.createdAt.toDate(), "hh:mm a")
+            ? ` · ${format(t.createdAt.toDate(), "hh:mm a")}`
             : ""}
         </p>
       </div>
@@ -84,51 +81,47 @@ const TxRow = ({ t, getAccountName, currencySymbol }) => {
 };
 
 const AccountTypeIcon = ({ type }) => {
-  if (type === "bank") return <Building className="w-6 h-6 text-blue-600" />;
-  if (type === "credit_card") return <CreditCard className="w-6 h-6 text-blue-600" />;
-  return <Wallet className="w-6 h-6 text-blue-600" />;
+  if (type === "bank")
+    return <Building className="w-6 h-6 text-blue-600 dark:text-blue-400" />;
+  if (type === "credit_card")
+    return <CreditCard className="w-6 h-6 text-blue-600 dark:text-blue-400" />;
+  return <Wallet className="w-6 h-6 text-blue-600 dark:text-blue-400" />;
 };
 
-/* ─────────────────────────────────────────────────────────────
-   Account card used inside blue (Total Balance) view
-────────────────────────────────────────────────────────────── */
 const AccountCard = ({ account, onClick }) => {
   const { currencySymbol } = useAuth();
 
   return (
     <motion.button
-      whileHover={{ scale: 1.02, y: -2 }}
-      whileTap={{ scale: 0.98 }}
+      whileHover={{ scale: 1.01, y: -1 }}
+      whileTap={{ scale: 0.99 }}
       onClick={() => onClick(account)}
-      className="w-full text-left p-5 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-lg transition-all flex items-center justify-between group"
+      className="w-full text-left p-4 sm:p-5 bg-white dark:bg-[#161B22] rounded-2xl shadow-xs border border-slate-200/80 dark:border-[#272E3A] hover:shadow-md transition-all flex items-center justify-between group"
     >
-      <div className="flex items-center gap-4">
-        <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-100 rounded-xl flex items-center justify-center shrink-0">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <div className="w-11 h-11 bg-blue-50 dark:bg-blue-500/15 rounded-xl flex items-center justify-center shrink-0">
           <AccountTypeIcon type={account.type} />
         </div>
-        <div>
-          <p className="font-bold text-gray-800">{account.name}</p>
-          <p className="text-sm text-gray-500 capitalize mt-0.5">
+        <div className="min-w-0">
+          <p className="font-bold text-slate-900 dark:text-slate-100 truncate">
+            {account.name}
+          </p>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 capitalize mt-0.5">
             {account.type.replace("_", " ")}
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        <p className="text-xl font-bold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
+      <div className="flex items-center gap-3 shrink-0">
+        <p className="text-lg sm:text-xl font-bold font-display tabular-nums text-blue-600 dark:text-blue-400">
           {currencySymbol}
           {account.balance?.toLocaleString("en-IN")}
         </p>
-        <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600 transition-colors" />
+        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
       </div>
     </motion.button>
   );
 };
 
-/* ─────────────────────────────────────────────────────────────
-   Main DashboardDetailModal
-   
-   mode: "income" | "expense" | "accounts"
-────────────────────────────────────────────────────────────── */
 const DashboardDetailModal = ({
   isOpen,
   onClose,
@@ -144,7 +137,6 @@ const DashboardDetailModal = ({
   const seedDate = initialMonth || now;
   const seedKey = `${isOpen}-${mode}-${seedDate.getFullYear()}-${seedDate.getMonth()}`;
 
-  // When inside "accounts" mode, user can drill into a specific account
   const [selectedAccount, setSelectedAccount] = useState(null);
   const [lastSeedKey, setLastSeedKey] = useState(seedKey);
   const [selectedMonth, setSelectedMonth] = useState(
@@ -175,14 +167,13 @@ const DashboardDetailModal = ({
   const goToCurrentMonth = () =>
     setSelectedMonth(new Date(now.getFullYear(), now.getMonth(), 1));
 
-  // Compute what to display (income/expense support browsing months)
   const filteredTx =
     mode === "accounts"
       ? selectedAccount
         ? transactions.filter(
             (t) =>
               t.fromAccountId === selectedAccount.id ||
-              t.toAccountId === selectedAccount.id,
+              t.toAccountId === selectedAccount.id
           )
         : []
       : transactions.filter((t) => {
@@ -195,19 +186,18 @@ const DashboardDetailModal = ({
 
   const totalAmount = filteredTx.reduce((sum, t) => sum + (t.amount || 0), 0);
 
-  // Header config per mode
   const config = {
     income: {
       title: "Income History",
       subtitle: `${selectedMonthLabel} · ${filteredTx.length} income transactions`,
-      gradient: "from-green-500 to-emerald-600",
+      gradient: "from-emerald-700 to-emerald-600 dark:from-emerald-900 dark:to-emerald-800",
       icon: TrendingUp,
       label: `Total Income (${format(selectedMonth, "MMM yyyy")})`,
     },
     expense: {
       title: "Expense History",
       subtitle: `${selectedMonthLabel} · ${filteredTx.length} expense transactions`,
-      gradient: "from-red-500 to-rose-600",
+      gradient: "from-red-700 to-red-600 dark:from-red-900 dark:to-red-800",
       icon: TrendingDown,
       label: `Total Spent (${format(selectedMonth, "MMM yyyy")})`,
     },
@@ -216,7 +206,7 @@ const DashboardDetailModal = ({
       subtitle: selectedAccount
         ? `${filteredTx.length} transactions`
         : `${accounts.length} accounts`,
-      gradient: "from-blue-600 to-blue-700",
+      gradient: "from-[#1D4ED8] to-[#2563EB] dark:from-[#172554] dark:to-[#1E3A8A]",
       icon: Wallet,
       label: selectedAccount ? "Account Balance" : "Total Balance",
     },
@@ -234,7 +224,6 @@ const DashboardDetailModal = ({
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop */}
           <motion.div
             key="bd"
             initial={{ opacity: 0 }}
@@ -244,7 +233,6 @@ const DashboardDetailModal = ({
             className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
           />
 
-          {/* Full-screen slide-up panel */}
           <motion.div
             key="panel"
             initial={{ opacity: 0, y: "100%" }}
@@ -264,11 +252,8 @@ const DashboardDetailModal = ({
                   Math.abs(deltaX) > 55 &&
                   Math.abs(deltaX) > Math.abs(deltaY) * 1.2
                 ) {
-                  if (deltaX > 0) {
-                    goToPrevMonth();
-                  } else {
-                    goToNextMonth();
-                  }
+                  if (deltaX > 0) goToPrevMonth();
+                  else goToNextMonth();
                 } else if (deltaY > 60 && Math.abs(deltaY) > Math.abs(deltaX)) {
                   handleClose();
                 }
@@ -276,13 +261,9 @@ const DashboardDetailModal = ({
               touchStartY.current = null;
               touchStartX.current = null;
             }}
-            className="fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col bg-gray-50 rounded-t-3xl overflow-hidden shadow-2xl"
+            className="fixed inset-x-0 bottom-0 top-14 sm:top-16 z-50 flex flex-col bg-[#F6F7F9] dark:bg-[#0D1117] rounded-t-3xl overflow-hidden shadow-2xl"
           >
-            {/* Gradient header */}
-            <div
-              className={`bg-gradient-to-r ${cfg.gradient} px-6 pt-3 pb-8 text-white shrink-0`}
-            >
-              {/* Swipe down pill handle */}
+            <div className={`bg-gradient-to-r ${cfg.gradient} px-5 sm:px-6 pt-3 pb-7 text-white shrink-0`}>
               <div className="w-full flex justify-center pb-3 cursor-grab">
                 <div className="w-12 h-1.5 bg-white/40 hover:bg-white/60 rounded-full transition" />
               </div>
@@ -303,7 +284,7 @@ const DashboardDetailModal = ({
                   )}
                   <div>
                     <h2 className="text-xl font-bold">{cfg.title}</h2>
-                    <p className="text-sm opacity-80">{cfg.subtitle}</p>
+                    <p className="text-xs sm:text-sm opacity-85">{cfg.subtitle}</p>
                   </div>
                 </div>
                 <button
@@ -314,7 +295,6 @@ const DashboardDetailModal = ({
                 </button>
               </div>
 
-              {/* Month Selector for income/expense */}
               {mode !== "accounts" && (
                 <div className="flex items-center justify-between bg-white/15 rounded-xl px-3 py-2 mb-3">
                   <button
@@ -345,23 +325,22 @@ const DashboardDetailModal = ({
                 </div>
               )}
 
-              {/* Summary stat */}
               <div className="bg-white/15 rounded-2xl px-5 py-4">
-                <p className="text-sm opacity-80">{cfg.label}</p>
+                <p className="text-xs sm:text-sm opacity-85">{cfg.label}</p>
                 {mode === "accounts" && !selectedAccount ? (
-                  <p className="text-3xl font-bold mt-1">
+                  <p className="text-3xl font-bold font-display tabular-nums mt-1">
                     {currencySymbol}
                     {accounts
                       .reduce((s, a) => s + (a.balance || 0), 0)
                       .toLocaleString("en-IN")}
                   </p>
                 ) : mode === "accounts" && selectedAccount ? (
-                  <p className="text-3xl font-bold mt-1">
+                  <p className="text-3xl font-bold font-display tabular-nums mt-1">
                     {currencySymbol}
                     {selectedAccount.balance?.toLocaleString("en-IN")}
                   </p>
                 ) : (
-                  <p className="text-3xl font-bold mt-1">
+                  <p className="text-3xl font-bold font-display tabular-nums mt-1">
                     {currencySymbol}
                     {totalAmount.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
@@ -371,12 +350,10 @@ const DashboardDetailModal = ({
               </div>
             </div>
 
-            {/* Scrollable content */}
-            <div className="flex-1 overflow-y-auto px-6 py-5">
-              {/* ACCOUNTS MODE — account list */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
               {mode === "accounts" && !selectedAccount && (
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
                     Tap an account to see its transaction history
                   </p>
                   {accounts.map((acc) => (
@@ -387,7 +364,7 @@ const DashboardDetailModal = ({
                     />
                   ))}
                   {accounts.length === 0 && (
-                    <div className="text-center py-16 text-gray-400">
+                    <div className="text-center py-16 text-slate-400">
                       <Wallet className="w-10 h-10 mx-auto mb-3 opacity-50" />
                       <p>No accounts yet</p>
                     </div>
@@ -395,11 +372,10 @@ const DashboardDetailModal = ({
                 </div>
               )}
 
-              {/* TRANSACTION LIST — income / expense / account-specific */}
               {(mode !== "accounts" || selectedAccount) && (
                 <div className="space-y-3">
                   {filteredTx.length === 0 && (
-                    <div className="text-center py-20 text-gray-400">
+                    <div className="text-center py-20 text-slate-400">
                       <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-40" />
                       <p className="font-medium">No transactions found</p>
                     </div>

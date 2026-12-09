@@ -406,6 +406,112 @@ class FirestoreService {
     }
   }
 
+  /// Atomically transfers funds from multiple source accounts into [toAccountId].
+  Future<List<String>> createSplitTransfer(
+    String userId, {
+    required List<({String fromAccountId, double amount})> splits,
+    required String toAccountId,
+    required DateTime date,
+    String description = '',
+  }) async {
+    if (splits.isEmpty) {
+      throw Exception('Please add at least one source account split');
+    }
+    if (toAccountId.isEmpty) {
+      throw Exception('Please select a destination account');
+    }
+
+    final cleanDesc = description.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+    final safeSplits = <({String fromAccountId, double amount})>[];
+    final requiredBySource = <String, double>{};
+    double totalTransfer = 0.0;
+
+    for (final s in splits) {
+      if (s.fromAccountId.isEmpty) {
+        throw Exception('Please select a source account for every split');
+      }
+      if (s.fromAccountId == toAccountId) {
+        throw Exception('Source account cannot be the same as destination');
+      }
+      if (s.amount <= 0) {
+        throw Exception('Every split amount must be greater than 0');
+      }
+      if (s.amount > 10000000) {
+        throw Exception('Amount exceeds maximum transaction limit of 10,000,000');
+      }
+      final safeAmt = (s.amount * 100).round() / 100.0;
+      safeSplits.add((fromAccountId: s.fromAccountId, amount: safeAmt));
+      requiredBySource[s.fromAccountId] =
+          (requiredBySource[s.fromAccountId] ?? 0.0) + safeAmt;
+      totalTransfer += safeAmt;
+    }
+
+    final accountsRef = _firestore.collection('users').doc(userId).collection('accounts');
+    final transactionsRef =
+        _firestore.collection('users').doc(userId).collection('transactions');
+    final createdIds = <String>[];
+
+    await _firestore.runTransaction((tx) async {
+      final uniqueFromIds = requiredBySource.keys.toList();
+      final fromSnaps = await Future.wait(
+        uniqueFromIds.map((id) => tx.get(accountsRef.doc(id))),
+      );
+      final toRef = accountsRef.doc(toAccountId);
+      final toSnap = await tx.get(toRef);
+      if (!toSnap.exists) {
+        throw Exception('Destination account not found');
+      }
+
+      final fromBalances = <String, double>{};
+      for (int i = 0; i < uniqueFromIds.length; i++) {
+        final id = uniqueFromIds[i];
+        final snap = fromSnaps[i];
+        if (!snap.exists) {
+          throw Exception('Selected source account not found');
+        }
+        final bal = (snap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+        final needed = requiredBySource[id] ?? 0.0;
+        if (bal < needed) {
+          final name = (snap.data()?['name'] as String?) ?? id;
+          throw Exception(
+            'Insufficient balance in "$name"! Available: ${bal.toStringAsFixed(2)}, required: ${needed.toStringAsFixed(2)}',
+          );
+        }
+        fromBalances[id] = bal;
+      }
+
+      final toBal = (toSnap.data()?['balance'] as num?)?.toDouble() ?? 0.0;
+      final nowTs = Timestamp.now();
+
+      for (final id in uniqueFromIds) {
+        tx.update(accountsRef.doc(id), {
+          'balance': (fromBalances[id] ?? 0.0) - (requiredBySource[id] ?? 0.0),
+        });
+      }
+      tx.update(toRef, {'balance': toBal + totalTransfer});
+
+      for (final split in safeSplits) {
+        final txDoc = transactionsRef.doc();
+        createdIds.add(txDoc.id);
+        tx.set(txDoc, {
+          'type': 'transfer',
+          'amount': split.amount,
+          'category': 'Transfer (Split)',
+          'fromAccountId': split.fromAccountId,
+          'toAccountId': toAccountId,
+          'date': Timestamp.fromDate(date),
+          'description': cleanDesc,
+          'createdAt': nowTs,
+        });
+      }
+    });
+
+    for (var i = 0; i < safeSplits.length; i++) {
+      await RateLimiterService.recordTransaction(userId);
+    }
+    return createdIds;
+  }
+
   Future<void> updateTransaction(
     String userId,
     String transactionId, {

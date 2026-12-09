@@ -120,21 +120,26 @@ const CategoryField = ({
           <button
             type="button"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
-            className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl text-sm text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            <span className={value ? "text-gray-900" : "text-gray-400"}>
+            <span
+              className={
+                value
+                  ? "text-slate-900 dark:text-slate-100"
+                  : "text-slate-400"
+              }
+            >
               {value || "Select category"}
             </span>
             <ChevronDown
-              className={`w-4 h-4 text-gray-500 transition-transform ${
-                isDropdownOpen ? "rotate-180 text-blue-600" : ""
+              className={`w-4 h-4 text-slate-500 transition-transform ${
+                isDropdownOpen ? "rotate-180 text-blue-600 dark:text-blue-400" : ""
               }`}
             />
           </button>
 
-          {/* Anchored directly below selection box */}
           {isDropdownOpen && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-56 overflow-y-auto py-1">
+            <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl shadow-lg z-50 max-h-56 overflow-y-auto py-1">
               {allOptions.map((cat) => (
                 <button
                   key={cat}
@@ -143,14 +148,16 @@ const CategoryField = ({
                     onChange(cat);
                     setIsDropdownOpen(false);
                   }}
-                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-blue-50 transition ${
+                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-blue-50 dark:hover:bg-blue-500/15 transition ${
                     value === cat
-                      ? "bg-blue-50 text-blue-700 font-semibold"
-                      : "text-gray-700"
+                      ? "bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 font-semibold"
+                      : "text-slate-700 dark:text-slate-200"
                   }`}
                 >
                   <span>{cat}</span>
-                  {value === cat && <Check className="w-4 h-4 text-blue-600" />}
+                  {value === cat && (
+                    <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  )}
                 </button>
               ))}
               <button
@@ -159,7 +166,7 @@ const CategoryField = ({
                   setIsDropdownOpen(false);
                   setIsManagerOpen(true);
                 }}
-                className="w-full px-3.5 py-2 text-left text-sm font-semibold text-blue-600 hover:bg-blue-50 border-t border-gray-100 flex items-center gap-2"
+                className="w-full px-3.5 py-2 text-left text-sm font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15 border-t border-slate-100 dark:border-[#272E3A] flex items-center gap-2"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 Add / Edit Categories...
@@ -182,7 +189,7 @@ const CategoryField = ({
         <button
           type="button"
           onClick={() => setIsManagerOpen(true)}
-          className="p-2.5 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-300 text-blue-600 rounded-xl transition shrink-0"
+          className="p-2.5 bg-slate-50 dark:bg-[#1E2530] hover:bg-blue-50 dark:hover:bg-blue-500/15 border border-slate-200 dark:border-[#333D4D] hover:border-blue-300 text-blue-600 dark:text-blue-400 rounded-xl transition shrink-0"
           title="Add or Edit Categories"
         >
           <Plus className="w-5 h-5" />
@@ -195,23 +202,23 @@ const CategoryField = ({
           onClick={() => setIsManagerOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-gray-100"
+            className="bg-white dark:bg-[#161B22] rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 dark:border-[#272E3A]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
-              <h3 className="text-base font-bold text-gray-800">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-[#272E3A]">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 Categories
               </h3>
               <button
                 type="button"
                 onClick={() => setIsManagerOpen(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-gray-500 mb-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
               Add a new category or click edit on an existing one to rename it across all transactions.
             </p>
 
@@ -227,7 +234,7 @@ const CategoryField = ({
                   }
                 }}
                 placeholder="Add new category..."
-                className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                className="flex-1 px-3 py-2 bg-slate-50 dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="button"
@@ -239,10 +246,10 @@ const CategoryField = ({
               </button>
             </div>
 
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
               Existing Categories
             </div>
-            <div className="max-h-56 overflow-y-auto divide-y divide-gray-100">
+            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-[#272E3A]">
               {allOptions.map((cat) => {
                 const isEditing = editingCat === cat;
                 const isCustom = !defaults.includes(cat);
@@ -261,13 +268,13 @@ const CategoryField = ({
                               handleSaveRename(cat);
                             }
                           }}
-                          className="flex-1 px-2.5 py-1.5 bg-gray-50 border border-blue-400 rounded-lg text-sm focus:outline-none"
+                          className="flex-1 px-2.5 py-1.5 bg-slate-50 dark:bg-[#1E2530] border border-blue-400 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none"
                         />
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => handleSaveRename(cat)}
-                          className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                          className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg"
                           title="Save"
                         >
                           <Check className="w-4 h-4" />
@@ -276,7 +283,7 @@ const CategoryField = ({
                           type="button"
                           disabled={busy}
                           onClick={() => setEditingCat(null)}
-                          className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg"
+                          className="p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg"
                           title="Cancel"
                         >
                           <X className="w-4 h-4" />
@@ -290,11 +297,11 @@ const CategoryField = ({
                             onChange(cat);
                             setIsManagerOpen(false);
                           }}
-                          className="flex-1 text-left text-sm text-gray-800 hover:text-blue-700 flex items-center gap-2 py-1"
+                          className="flex-1 text-left text-sm text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-2 py-1"
                         >
                           <span>{cat}</span>
                           {isCustom && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600">
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400">
                               Custom
                             </span>
                           )}
@@ -305,7 +312,7 @@ const CategoryField = ({
                             setEditingCat(cat);
                             setEditValue(cat);
                           }}
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"
+                          className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg"
                           title={`Edit ${cat}`}
                         >
                           <Pencil className="w-3.5 h-3.5" />

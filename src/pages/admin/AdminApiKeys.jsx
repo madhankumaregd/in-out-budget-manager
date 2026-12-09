@@ -8,17 +8,32 @@ import {
 } from "../../firebase/adminService";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Key, Plus, Copy, Trash2, Power, PowerOff, Loader,
-  RefreshCw, AlertTriangle, Shield, Clock, Check,
-  Eye, EyeOff, Zap, Globe, X,
+  Key,
+  Plus,
+  Copy,
+  Trash2,
+  Power,
+  PowerOff,
+  Loader,
+  RefreshCw,
+  Shield,
+  Clock,
+  Check,
+  Eye,
+  EyeOff,
+  Zap,
+  Globe,
+  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import ConfirmModal from "../../components/ConfirmModal";
 
 const AdminApiKeys = () => {
   const [apiKeys, setApiKeys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showRevokeAll, setShowRevokeAll] = useState(false);
+  const [pendingDeleteKey, setPendingDeleteKey] = useState(null);
   const [newKeyName, setNewKeyName] = useState("");
   const [newKeyDesc, setNewKeyDesc] = useState("");
   const [newKeyPerms, setNewKeyPerms] = useState(["read"]);
@@ -30,7 +45,6 @@ const AdminApiKeys = () => {
   const [showDocs, setShowDocs] = useState(false);
 
   const fetchKeys = async () => {
-    setLoading(true);
     try {
       const keys = await getAllApiKeys();
       setApiKeys(keys);
@@ -74,18 +88,17 @@ const AdminApiKeys = () => {
   const handleToggle = async (keyId, currentState) => {
     try {
       await toggleApiKey(keyId, !currentState);
-      toast.success(
-        currentState ? "Key deactivated" : "Key activated"
-      );
+      toast.success(currentState ? "Key deactivated" : "Key activated");
       await fetchKeys();
     } catch {
       toast.error("Failed to toggle key");
     }
   };
 
-  const handleDelete = async (keyId) => {
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteKey?.id) return;
     try {
-      await deleteApiKey(keyId);
+      await deleteApiKey(pendingDeleteKey.id);
       toast.success("API key deleted");
       await fetchKeys();
     } catch {
@@ -97,7 +110,6 @@ const AdminApiKeys = () => {
     try {
       await revokeAllApiKeys();
       toast.success("All keys revoked");
-      setShowRevokeAll(false);
       await fetchKeys();
     } catch {
       toast.error("Failed to revoke keys");
@@ -117,7 +129,7 @@ const AdminApiKeys = () => {
 
   const maskKey = (key) => {
     if (!key) return "";
-    return key.slice(0, 8) + "•".repeat(20) + key.slice(-4);
+    return key.slice(0, 8) + "•".repeat(16) + key.slice(-4);
   };
 
   const resetCreateForm = () => {
@@ -139,44 +151,40 @@ const AdminApiKeys = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-600 dark:text-blue-400 animate-spin" />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">API Keys</h1>
-          <p className="text-gray-500 mt-1 text-sm">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
+            API Keys
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 text-xs sm:text-sm">
             Manage API access for AI integrations & external apps
           </p>
         </div>
-        <div className="flex items-center space-x-3 self-start">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
             onClick={() => setShowDocs(!showDocs)}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-all text-sm"
+            className="flex items-center space-x-2 px-3.5 py-2.5 bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2530] transition text-xs sm:text-sm font-semibold"
           >
             <Globe className="w-4 h-4" />
             <span>API Docs</span>
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          </button>
+          <button
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all text-sm font-semibold"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition text-xs sm:text-sm font-semibold shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>Generate Key</span>
-          </motion.button>
+          </button>
         </div>
       </div>
 
-      {/* API Documentation Panel */}
       <AnimatePresence>
         {showDocs && (
           <motion.div
@@ -185,162 +193,114 @@ const AdminApiKeys = () => {
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="bg-white/[0.03] backdrop-blur-xl border border-white/5 rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-white flex items-center space-x-2">
-                  <Globe className="w-5 h-5 text-cyan-400" />
+            <div className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
+                  <Globe className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                   <span>API Documentation</span>
                 </h3>
                 <button
                   onClick={() => setShowDocs(false)}
-                  className="p-1.5 hover:bg-white/5 rounded-lg text-gray-400 hover:text-white transition-colors"
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg text-slate-400"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="space-y-4">
-                <div className="bg-slate-950/50 rounded-xl p-4 border border-white/5">
-                  <p className="text-xs text-gray-400 mb-2 font-semibold">BASE URL</p>
-                  <code className="text-sm text-cyan-400 font-mono">
-                    https://in-out-budget-manager.web.app/api/v1
-                  </code>
-                </div>
+              <div className="bg-slate-50 dark:bg-[#1E2530] rounded-xl p-4 border border-slate-200/70 dark:border-[#272E3A] overflow-x-auto">
+                <p className="text-xs text-slate-400 mb-1.5 font-semibold">
+                  BASE URL
+                </p>
+                <code className="text-xs sm:text-sm text-blue-600 dark:text-blue-400 font-mono break-all">
+                  https://in-out-budget-manager.web.app/api/v1
+                </code>
+              </div>
 
-                <div className="bg-slate-950/50 rounded-xl p-4 border border-white/5">
-                  <p className="text-xs text-gray-400 mb-2 font-semibold">AUTHENTICATION</p>
-                  <p className="text-sm text-gray-300 mb-2">
-                    Pass your API key in the <code className="text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded">Authorization</code> header:
-                  </p>
-                  <pre className="text-sm text-gray-300 font-mono bg-black/30 rounded-lg p-3 overflow-x-auto">
-{`Authorization: Bearer iom_xxxx_xxxx_xxxx_xxxx`}
-                  </pre>
-                </div>
-
-                <div className="bg-slate-950/50 rounded-xl p-4 border border-white/5">
-                  <p className="text-xs text-gray-400 mb-3 font-semibold">ENDPOINTS</p>
-                  <div className="space-y-3">
-                    {[
-                      { method: "GET", path: "/users/:id/transactions", desc: "List transactions" },
-                      { method: "POST", path: "/users/:id/transactions", desc: "Create transaction" },
-                      { method: "GET", path: "/users/:id/accounts", desc: "List accounts" },
-                      { method: "POST", path: "/users/:id/accounts", desc: "Create account" },
-                      { method: "GET", path: "/analytics", desc: "Global analytics" },
-                      { method: "DELETE", path: "/users/:id/transactions/:txId", desc: "Delete transaction" },
-                    ].map((ep, i) => (
-                      <div key={i} className="flex items-center space-x-3">
-                        <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
-                          ep.method === "GET" ? "bg-emerald-500/20 text-emerald-400" :
-                          ep.method === "POST" ? "bg-blue-500/20 text-blue-400" :
-                          "bg-red-500/20 text-red-400"
-                        }`}>{ep.method}</span>
-                        <code className="text-sm text-gray-300 font-mono">{ep.path}</code>
-                        <span className="text-xs text-gray-600">— {ep.desc}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="bg-slate-950/50 rounded-xl p-4 border border-white/5">
-                  <p className="text-xs text-gray-400 mb-2 font-semibold">EXAMPLE: CREATE TRANSACTION VIA AI</p>
-                  <pre className="text-sm text-gray-300 font-mono bg-black/30 rounded-lg p-3 overflow-x-auto">
-{`curl -X POST \\
-  https://in-out-budget-manager.web.app/api/v1/users/{uid}/transactions \\
-  -H "Authorization: Bearer iom_xxxx_xxxx_xxxx_xxxx" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "type": "expense",
-    "amount": 500,
-    "category": "Food",
-    "fromAccountId": "account_id",
-    "date": "2024-01-15",
-    "description": "Lunch at restaurant"
-  }'`}
-                  </pre>
-                </div>
+              <div className="bg-slate-50 dark:bg-[#1E2530] rounded-xl p-4 border border-slate-200/70 dark:border-[#272E3A]">
+                <p className="text-xs text-slate-400 mb-1.5 font-semibold">
+                  AUTHENTICATION
+                </p>
+                <pre className="text-xs text-slate-800 dark:text-slate-200 font-mono bg-white dark:bg-[#0D1117] border border-slate-200 dark:border-[#272E3A] rounded-lg p-3 overflow-x-auto">
+                  {`Authorization: Bearer iom_xxxx_xxxx_xxxx_xxxx`}
+                </pre>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Revoke All */}
       {apiKeys.filter((k) => k.isActive).length > 0 && (
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+        <button
           onClick={() => setShowRevokeAll(true)}
-          className="flex items-center space-x-2 px-4 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400 hover:bg-amber-500/20 transition-all text-sm"
+          className="flex items-center space-x-2 px-4 py-2 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 rounded-xl text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition text-xs sm:text-sm font-semibold"
         >
           <PowerOff className="w-4 h-4" />
           <span>Revoke All Active Keys</span>
-        </motion.button>
+        </button>
       )}
 
-      {/* API Keys List */}
       <div className="space-y-3">
         <AnimatePresence mode="popLayout">
-          {apiKeys.map((apiKey, index) => (
+          {apiKeys.map((apiKey) => (
             <motion.div
               key={apiKey.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ delay: index * 0.05 }}
-              className={`bg-white/[0.03] backdrop-blur-xl border rounded-2xl p-5 hover:bg-white/[0.05] transition-all ${
+              className={`bg-white dark:bg-[#161B22] border rounded-2xl p-4 sm:p-5 shadow-xs transition-all ${
                 apiKey.isActive
-                  ? "border-white/5"
-                  : "border-red-500/10 opacity-60"
+                  ? "border-slate-200/80 dark:border-[#272E3A]"
+                  : "border-red-200 dark:border-red-500/20 opacity-70"
               }`}
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start space-x-4 flex-1 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="flex items-start space-x-3.5 flex-1 min-w-0">
                   <div
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                       apiKey.isActive
-                        ? "bg-blue-500/20"
-                        : "bg-gray-500/20"
+                        ? "bg-blue-50 dark:bg-blue-500/15"
+                        : "bg-slate-100 dark:bg-[#1E2530]"
                     }`}
                   >
                     <Key
                       className={`w-5 h-5 ${
                         apiKey.isActive
-                          ? "text-blue-400"
-                          : "text-gray-500"
+                          ? "text-blue-600 dark:text-blue-400"
+                          : "text-slate-400"
                       }`}
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center space-x-2 mb-1">
-                      <p className="text-sm font-semibold text-white">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                         {apiKey.name}
                       </p>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                           apiKey.isActive
-                            ? "bg-emerald-500/20 text-emerald-400"
-                            : "bg-red-500/20 text-red-400"
+                            ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                            : "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400"
                         }`}
                       >
                         {apiKey.isActive ? "Active" : "Revoked"}
                       </span>
                     </div>
                     {apiKey.description && (
-                      <p className="text-xs text-gray-500 mb-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
                         {apiKey.description}
                       </p>
                     )}
 
-                    {/* Key value */}
-                    <div className="flex items-center space-x-2 mb-2">
-                      <code className="text-xs font-mono text-gray-400 bg-black/20 px-3 py-1.5 rounded-lg flex-1 truncate">
+                    <div className="flex items-center space-x-1.5 mb-2">
+                      <code className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-[#1E2530] px-3 py-1.5 rounded-lg flex-1 min-w-0 truncate">
                         {visibleKeys[apiKey.id]
                           ? apiKey.key
                           : maskKey(apiKey.key)}
                       </code>
                       <button
                         onClick={() => toggleKeyVisibility(apiKey.id)}
-                        className="p-1.5 hover:bg-white/5 rounded-lg text-gray-500 hover:text-gray-300 transition-colors"
+                        className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg text-slate-500"
+                        title="Toggle visibility"
                       >
                         {visibleKeys[apiKey.id] ? (
                           <EyeOff className="w-3.5 h-3.5" />
@@ -350,30 +310,29 @@ const AdminApiKeys = () => {
                       </button>
                       <button
                         onClick={() => copyToClipboard(apiKey.key, apiKey.id)}
-                        className="p-1.5 hover:bg-white/5 rounded-lg text-gray-500 hover:text-gray-300 transition-colors"
+                        className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg text-slate-500"
+                        title="Copy key"
                       >
                         {copiedId === apiKey.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
                       </button>
                     </div>
 
-                    {/* Metadata */}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="flex items-center space-x-1 text-xs text-gray-600">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="flex items-center space-x-1">
                         <Clock className="w-3 h-3" />
                         <span>
-                          Created{" "}
-                          {apiKey.createdAt?.toLocaleDateString("en-IN")}
+                          Created {apiKey.createdAt?.toLocaleDateString("en-IN")}
                         </span>
                       </span>
-                      <span className="flex items-center space-x-1 text-xs text-gray-600">
+                      <span className="flex items-center space-x-1">
                         <Zap className="w-3 h-3" />
                         <span>{apiKey.rateLimit || 100} req/hr</span>
                       </span>
-                      <span className="flex items-center space-x-1 text-xs text-gray-600">
+                      <span className="flex items-center space-x-1">
                         <Shield className="w-3 h-3" />
                         <span>
                           {(apiKey.permissions || ["read"]).join(", ")}
@@ -383,14 +342,13 @@ const AdminApiKeys = () => {
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center space-x-1 shrink-0">
+                <div className="flex items-center space-x-1.5 self-end sm:self-auto shrink-0">
                   <button
                     onClick={() => handleToggle(apiKey.id, apiKey.isActive)}
-                    className={`p-2 rounded-lg transition-colors ${
+                    className={`p-2 rounded-xl transition border ${
                       apiKey.isActive
-                        ? "hover:bg-amber-500/10 text-gray-400 hover:text-amber-400"
-                        : "hover:bg-emerald-500/10 text-gray-400 hover:text-emerald-400"
+                        ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-400"
+                        : "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
                     }`}
                     title={apiKey.isActive ? "Deactivate" : "Activate"}
                   >
@@ -401,9 +359,9 @@ const AdminApiKeys = () => {
                     )}
                   </button>
                   <button
-                    onClick={() => handleDelete(apiKey.id)}
-                    className="p-2 hover:bg-red-500/10 rounded-lg text-gray-400 hover:text-red-400 transition-colors"
-                    title="Delete"
+                    onClick={() => setPendingDeleteKey(apiKey)}
+                    className="p-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition"
+                    title="Delete API key"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -414,98 +372,26 @@ const AdminApiKeys = () => {
         </AnimatePresence>
 
         {apiKeys.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-20"
-          >
-            <div className="w-20 h-20 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center">
-              <Key className="w-10 h-10 text-gray-700" />
+          <div className="bg-white dark:bg-[#161B22] border border-slate-200/80 dark:border-[#272E3A] rounded-2xl text-center py-16 px-4">
+            <div className="w-16 h-16 mx-auto mb-3 bg-slate-100 dark:bg-[#1E2530] rounded-2xl flex items-center justify-center">
+              <Key className="w-8 h-8 text-slate-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-400 mb-1">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200 mb-1">
               No API Keys
             </h3>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Generate an API key to connect external apps & AI services
             </p>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl text-sm font-semibold"
+              className="inline-flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold"
             >
               <Plus className="w-4 h-4" />
               <span>Generate Your First Key</span>
-            </motion.button>
-          </motion.div>
+            </button>
+          </div>
         )}
       </div>
-
-      {/* External Integration Guide & Live API Documentation */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl p-6 space-y-4"
-      >
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
-            <Zap className="w-5 h-5 text-blue-400" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-white">External Website & API Integration Guide</h3>
-            <p className="text-xs text-gray-400">
-              External apps, websites, and scripts can securely read and write transactions using your active API keys.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-          {/* Read Example */}
-          <div className="bg-black/40 border border-white/5 rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-400">1. READ TRANSACTIONS (GET)</span>
-              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">read</span>
-            </div>
-            <pre className="text-[11px] font-mono text-gray-300 bg-black/60 p-3 rounded-lg overflow-x-auto">
-{`// Read user transactions from any external site
-fetch("https://your-domain/api/transactions?userId=USER_ID", {
-  headers: {
-    "x-api-key": "iom_YOUR_API_KEY"
-  }
-})
-.then(res => res.json())
-.then(data => console.log(data));`}
-            </pre>
-          </div>
-
-          {/* Write Example */}
-          <div className="bg-black/40 border border-white/5 rounded-xl p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-400">2. CREATE TRANSACTION (POST)</span>
-              <span className="text-[10px] bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded">write</span>
-            </div>
-            <pre className="text-[11px] font-mono text-gray-300 bg-black/60 p-3 rounded-lg overflow-x-auto">
-{`// Create transaction from any external site
-fetch("https://your-domain/api/transactions", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "x-api-key": "iom_YOUR_API_KEY"
-  },
-  body: JSON.stringify({
-    userId: "USER_ID",
-    type: "expense",
-    amount: 250,
-    category: "Groceries",
-    fromAccountId: "ACCOUNT_ID",
-    description: "External Checkout"
-  })
-})
-.then(res => res.json());`}
-            </pre>
-          </div>
-        </div>
-      </motion.div>
 
       {/* Create Key Modal */}
       <AnimatePresence>
@@ -514,38 +400,37 @@ fetch("https://your-domain/api/transactions", {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
             onClick={() => !createdKey && resetCreateForm()}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl"
+              exit={{ scale: 0.94, opacity: 0 }}
+              className="bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               {createdKey ? (
-                /* Key created success */
                 <div className="p-6 text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 bg-emerald-500/20 rounded-2xl flex items-center justify-center">
-                    <Check className="w-8 h-8 text-emerald-400" />
+                  <div className="w-16 h-16 mx-auto mb-4 bg-emerald-50 dark:bg-emerald-500/20 rounded-2xl flex items-center justify-center">
+                    <Check className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
                   </div>
-                  <h3 className="text-xl font-bold text-white mb-2">
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">
                     API Key Created!
                   </h3>
-                  <p className="text-sm text-gray-400 mb-6">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5">
                     Copy this key now — you won't see the full key again.
                   </p>
                   <div className="flex items-center space-x-2 mb-6">
-                    <code className="flex-1 text-sm font-mono text-emerald-400 bg-emerald-500/10 px-4 py-3 rounded-xl border border-emerald-500/20 text-left break-all">
+                    <code className="flex-1 text-xs sm:text-sm font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 text-left break-all">
                       {createdKey}
                     </code>
                     <button
                       onClick={() => copyToClipboard(createdKey, "new")}
-                      className="p-3 bg-white/5 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                      className="p-3 bg-slate-100 dark:bg-[#1E2530] rounded-xl text-slate-600 dark:text-slate-300 shrink-0"
                     >
                       {copiedId === "new" ? (
-                        <Check className="w-5 h-5 text-emerald-400" />
+                        <Check className="w-5 h-5 text-emerald-600" />
                       ) : (
                         <Copy className="w-5 h-5" />
                       )}
@@ -553,37 +438,36 @@ fetch("https://your-domain/api/transactions", {
                   </div>
                   <button
                     onClick={resetCreateForm}
-                    className="w-full py-3 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:bg-white/10 transition-all"
+                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm"
                   >
                     Done
                   </button>
                 </div>
               ) : (
-                /* Create form */
                 <>
-                  <div className="p-6 border-b border-white/5">
-                    <h3 className="text-lg font-bold text-white">
+                  <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-[#272E3A]">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                       Generate New API Key
                     </h3>
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                       Configure access permissions for the new key
                     </p>
                   </div>
-                  <div className="p-6 space-y-5">
+                  <div className="p-5 sm:p-6 space-y-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Key Name *
                       </label>
                       <input
                         type="text"
                         value={newKeyName}
                         onChange={(e) => setNewKeyName(e.target.value)}
-                        placeholder="e.g. ChatGPT Integration"
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                        placeholder="e.g. Integration Key"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Description
                       </label>
                       <input
@@ -591,37 +475,40 @@ fetch("https://your-domain/api/transactions", {
                         value={newKeyDesc}
                         onChange={(e) => setNewKeyDesc(e.target.value)}
                         placeholder="What will this key be used for?"
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Permissions
                       </label>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {availablePerms.map((perm) => {
                           const PermIcon = perm.icon;
                           const isSelected = newKeyPerms.includes(perm.key);
                           return (
                             <button
                               key={perm.key}
-                              onClick={() => {
+                              type="button"
+                              onClick={() =>
                                 setNewKeyPerms((prev) =>
                                   isSelected
                                     ? prev.filter((p) => p !== perm.key)
                                     : [...prev, perm.key]
-                                );
-                              }}
-                              className={`flex items-center space-x-2 p-3 rounded-xl border text-left text-sm transition-all ${
+                                )
+                              }
+                              className={`flex items-center space-x-2.5 p-3 rounded-xl border text-left text-xs transition ${
                                 isSelected
-                                  ? "bg-blue-500/10 border-blue-500/20 text-blue-300"
-                                  : "bg-white/5 border-white/5 text-gray-400 hover:bg-white/10"
+                                  ? "bg-blue-50 dark:bg-blue-500/15 border-blue-300 dark:border-blue-500/40 text-blue-700 dark:text-blue-300"
+                                  : "bg-slate-50 dark:bg-[#1E2530] border-slate-200 dark:border-[#272E3A] text-slate-600 dark:text-slate-300"
                               }`}
                             >
                               <PermIcon className="w-4 h-4 shrink-0" />
                               <div>
-                                <p className="font-medium">{perm.label}</p>
-                                <p className="text-[10px] opacity-60">{perm.desc}</p>
+                                <p className="font-semibold">{perm.label}</p>
+                                <p className="text-[10px] opacity-75">
+                                  {perm.desc}
+                                </p>
                               </div>
                             </button>
                           );
@@ -629,7 +516,7 @@ fetch("https://your-domain/api/transactions", {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                         Rate Limit (requests/hour)
                       </label>
                       <input
@@ -638,21 +525,21 @@ fetch("https://your-domain/api/transactions", {
                         onChange={(e) => setNewKeyRate(Number(e.target.value))}
                         min={1}
                         max={10000}
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#1E2530] border border-slate-200 dark:border-[#333D4D] rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
                   </div>
-                  <div className="p-6 border-t border-white/5 flex space-x-3">
+                  <div className="p-5 sm:p-6 border-t border-slate-100 dark:border-[#272E3A] flex space-x-3">
                     <button
                       onClick={resetCreateForm}
-                      className="flex-1 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:bg-white/10 transition-all text-sm"
+                      className="flex-1 py-2.5 bg-slate-100 dark:bg-[#1E2530] rounded-xl text-slate-700 dark:text-slate-200 text-sm font-semibold"
                     >
                       Cancel
                     </button>
                     <button
                       onClick={handleCreate}
                       disabled={creating || !newKeyName.trim()}
-                      className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-blue-600 text-white rounded-xl hover:from-blue-500 hover:to-blue-500 transition-all disabled:opacity-50 text-sm font-semibold flex items-center justify-center space-x-2"
+                      className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50 text-sm font-semibold flex items-center justify-center space-x-2"
                     >
                       {creating ? (
                         <RefreshCw className="w-4 h-4 animate-spin" />
@@ -671,56 +558,29 @@ fetch("https://your-domain/api/transactions", {
         )}
       </AnimatePresence>
 
-      {/* Revoke All Confirmation */}
-      <AnimatePresence>
-        {showRevokeAll && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowRevokeAll(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-slate-900 border border-amber-500/20 rounded-2xl w-full max-w-sm p-6 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="w-12 h-12 bg-amber-500/20 rounded-xl flex items-center justify-center">
-                  <AlertTriangle className="w-6 h-6 text-amber-400" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">Revoke All Keys</h3>
-                  <p className="text-sm text-gray-500">
-                    All active keys will be deactivated
-                  </p>
-                </div>
-              </div>
-              <p className="text-sm text-gray-400 mb-6">
-                All external integrations and AI connections will stop working
-                immediately. You can re-activate keys individually afterwards.
-              </p>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setShowRevokeAll(false)}
-                  className="flex-1 py-2.5 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:bg-white/10 transition-all text-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleRevokeAll}
-                  className="flex-1 py-2.5 bg-amber-600 text-white rounded-xl hover:bg-amber-500 transition-all text-sm font-semibold"
-                >
-                  Revoke All
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteKey)}
+        onClose={() => setPendingDeleteKey(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete API Key?"
+        message={
+          pendingDeleteKey
+            ? `Permanently delete API key "${pendingDeleteKey.name}"? External integrations using this key will stop working immediately.`
+            : ""
+        }
+        confirmLabel="Delete"
+        tone="danger"
+      />
+
+      <ConfirmModal
+        isOpen={showRevokeAll}
+        onClose={() => setShowRevokeAll(false)}
+        onConfirm={handleRevokeAll}
+        title="Revoke All Active Keys?"
+        message="All active API keys will be deactivated immediately. You can re-activate keys individually later."
+        confirmLabel="Revoke All"
+        tone="warning"
+      />
     </div>
   );
 };

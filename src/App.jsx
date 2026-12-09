@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -6,6 +6,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext";
+import { useTheme } from "./contexts/ThemeContext";
 import { AdminProvider, useAdmin } from "./contexts/AdminContext";
 import { Toaster } from "react-hot-toast";
 
@@ -27,24 +28,39 @@ const AdminTrash = lazy(() => import("./pages/admin/AdminTrash"));
 const AdminApiKeys = lazy(() => import("./pages/admin/AdminApiKeys"));
 
 // ─── Shared loading fallback ───────────────────────────────────
-const PageLoader = ({ dark = false }) => (
-  <div
-    className={`min-h-screen flex items-center justify-center ${dark ? "bg-slate-950" : "bg-gray-50"}`}
-  >
-    <div className="flex flex-col items-center space-y-4">
-      <div
-        className={`animate-spin rounded-full h-10 w-10 border-[3px] border-transparent ${dark ? "border-t-blue-500" : "border-t-blue-600"}`}
-      />
-      <p className={`text-sm ${dark ? "text-gray-500" : "text-gray-400"}`}>
-        Loading…
-      </p>
+const PageLoader = ({ forceDark = false }) => {
+  const { isDark } = useTheme();
+  const dark = forceDark || isDark;
+  return (
+    <div
+      className={`min-h-screen flex items-center justify-center ${
+        dark ? "bg-[#0D1117]" : "bg-[#F6F7F9]"
+      }`}
+    >
+      <div className="flex flex-col items-center space-y-4">
+        <div
+          className={`animate-spin rounded-full h-10 w-10 border-[3px] border-transparent ${
+            dark ? "border-t-blue-400" : "border-t-blue-600"
+          }`}
+        />
+        <p className={`text-sm ${dark ? "text-slate-400" : "text-slate-500"}`}>
+          Loading…
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const PrivateRoute = ({ children }) => {
   const { currentUser, userProfile, loading } = useAuth();
-  
+  const { consumePendingNewAccountDefaults } = useTheme();
+
+  useEffect(() => {
+    if (currentUser?.uid) {
+      consumePendingNewAccountDefaults();
+    }
+  }, [currentUser?.uid, consumePendingNewAccountDefaults]);
+
   if (loading) {
     return <PageLoader />;
   }
@@ -65,12 +81,12 @@ const AdminRoute = ({ children }) => {
   const { isAuthenticated, isLoading } = useAdmin();
 
   if (isLoading) {
-    return <PageLoader dark />;
+    return <PageLoader />;
   }
 
   if (!isAuthenticated) {
     return (
-      <Suspense fallback={<PageLoader dark />}>
+      <Suspense fallback={<PageLoader />}>
         <AdminLogin />
       </Suspense>
     );
@@ -81,6 +97,7 @@ const AdminRoute = ({ children }) => {
 
 function App() {
   const { currentUser, loading, userProfile } = useAuth();
+  const { isDark } = useTheme();
 
   if (loading) {
     return <PageLoader />;
@@ -93,9 +110,10 @@ function App() {
         toastOptions={{
           duration: 4000,
           style: {
-            background: "#363636",
-            color: "#fff",
-            borderRadius: "10px",
+            background: isDark ? "#1E2530" : "#111827",
+            color: "#F3F4F6",
+            border: isDark ? "1px solid #272E3A" : "none",
+            borderRadius: "12px",
           },
           success: {
             duration: 3000,
@@ -113,7 +131,7 @@ function App() {
           },
         }}
       />
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#0D1117] text-slate-900 dark:text-slate-100 transition-colors">
         <Routes>
           {/* ─── Admin Route Aliases ─── */}
           <Route path="/admin" element={<Navigate to="/in-out-manager" replace />} />
@@ -125,7 +143,7 @@ function App() {
             element={
               <AdminProvider>
                 <AdminRoute>
-                  <Suspense fallback={<PageLoader dark />}>
+                  <Suspense fallback={<PageLoader />}>
                     <AdminLayout />
                   </Suspense>
                 </AdminRoute>
@@ -135,7 +153,7 @@ function App() {
             <Route
               index
               element={
-                <Suspense fallback={<PageLoader dark />}>
+                <Suspense fallback={<PageLoader />}>
                   <AdminDashboard />
                 </Suspense>
               }
@@ -143,7 +161,7 @@ function App() {
             <Route
               path="users"
               element={
-                <Suspense fallback={<PageLoader dark />}>
+                <Suspense fallback={<PageLoader />}>
                   <AdminUsers />
                 </Suspense>
               }
@@ -151,7 +169,7 @@ function App() {
             <Route
               path="settings"
               element={
-                <Suspense fallback={<PageLoader dark />}>
+                <Suspense fallback={<PageLoader />}>
                   <AdminSettings />
                 </Suspense>
               }
@@ -159,7 +177,7 @@ function App() {
             <Route
               path="trash"
               element={
-                <Suspense fallback={<PageLoader dark />}>
+                <Suspense fallback={<PageLoader />}>
                   <AdminTrash />
                 </Suspense>
               }
@@ -167,7 +185,7 @@ function App() {
             <Route
               path="api-keys"
               element={
-                <Suspense fallback={<PageLoader dark />}>
+                <Suspense fallback={<PageLoader />}>
                   <AdminApiKeys />
                 </Suspense>
               }

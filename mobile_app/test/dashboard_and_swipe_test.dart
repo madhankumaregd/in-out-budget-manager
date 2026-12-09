@@ -27,6 +27,7 @@ import 'package:mobile_app/widgets/month_swipe_container.dart';
 import 'package:mobile_app/widgets/stat_card.dart';
 import 'package:mobile_app/widgets/swipe_dismiss_bottom_sheet.dart';
 import 'package:mobile_app/widgets/swipeable_nav_bar.dart';
+import 'package:mobile_app/widgets/transfer_sheet.dart';
 
 void main() {
   group('Initial Balance Exclusion', () {
@@ -1239,6 +1240,146 @@ void main() {
       expect(find.text('+₹65,000'), findsOneWidget);
       expect(find.text('-₹24,200'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('TransferSheet Split Mode', () {
+    testWidgets('switches to split mode, adds sources, totals amount, and submits splits',
+        (WidgetTester tester) async {
+      List<SplitTransferEntry>? submittedSplits;
+      String? submittedToId;
+
+      final accounts = [
+        AccountModel(
+          id: 'a1',
+          name: 'Cash',
+          type: 'cash',
+          balance: 5000,
+          currency: 'INR',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+        AccountModel(
+          id: 'a2',
+          name: 'Bank',
+          type: 'bank',
+          balance: 10000,
+          currency: 'INR',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+        AccountModel(
+          id: 'a3',
+          name: 'Savings',
+          type: 'savings',
+          balance: 2000,
+          currency: 'INR',
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: TransferSheet(
+                accounts: accounts,
+                onSave: ({
+                  required type,
+                  required amount,
+                  required category,
+                  required fromAccountId,
+                  required toAccountId,
+                  required date,
+                  required description,
+                }) {},
+                onSplitSave: ({
+                  required splits,
+                  required toAccountId,
+                  required date,
+                  required description,
+                }) async {
+                  submittedSplits = splits;
+                  submittedToId = toAccountId;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Split (Multiple)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Add another account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Source #1'), findsOneWidget);
+      expect(find.text('Source #2'), findsOneWidget);
+
+      final splitFields = find.byWidgetPredicate(
+        (w) => w is TextField && (w.decoration?.labelText == 'Amount (₹)'),
+      );
+      expect(splitFields, findsNWidgets(2));
+
+      await tester.enterText(splitFields.at(0), '1200');
+      await tester.enterText(splitFields.at(1), '800');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Total Split Transfer'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Execute Split Transfer'));
+      await tester.tap(find.text('Execute Split Transfer'));
+      await tester.pumpAndSettle();
+
+      expect(submittedToId, 'a2');
+      expect(submittedSplits, isNotNull);
+      expect(submittedSplits!.length, 2);
+      expect(submittedSplits![0].fromAccountId, 'a1');
+      expect(submittedSplits![0].amount, 1200);
+      expect(submittedSplits![1].fromAccountId, 'a3');
+      expect(submittedSplits![1].amount, 800);
+    });
+  });
+
+  group('ThemeProvider Initial Account Defaults', () {
+    test('defaults fresh install to System theme and Default 1.0x scale', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = ThemeProvider();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(provider.themeMode, ThemeMode.system);
+      expect(provider.textScaleOption, AppTextScaleOption.standard);
+      expect(provider.textScale, 1.0);
+    });
+
+    test('consumes pending new account defaults back to System and Default only once',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'app_theme_mode': 'dark',
+        'app_text_scale': 'extraLarge',
+      });
+      final provider = ThemeProvider();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(provider.themeMode, ThemeMode.dark);
+      expect(provider.textScaleOption, AppTextScaleOption.extraLarge);
+
+      await ThemeProvider.markPendingNewAccountDefaults();
+      final applied = await provider.consumePendingNewAccountDefaults();
+
+      expect(applied, isTrue);
+      expect(provider.themeMode, ThemeMode.system);
+      expect(provider.textScaleOption, AppTextScaleOption.standard);
+
+      // Subsequent logins preserve manual overrides once consumed
+      await provider.setThemeMode(ThemeMode.dark);
+      await provider.setTextScaleOption(AppTextScaleOption.comfortable);
+      final secondRun = await provider.consumePendingNewAccountDefaults();
+
+      expect(secondRun, isFalse);
+      expect(provider.themeMode, ThemeMode.dark);
+      expect(provider.textScaleOption, AppTextScaleOption.comfortable);
     });
   });
 }

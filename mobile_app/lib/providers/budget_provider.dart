@@ -512,6 +512,22 @@ class BudgetProvider extends ChangeNotifier {
     );
   }
 
+  Future<void> addSplitTransfer({
+    required List<({String fromAccountId, double amount})> splits,
+    required String toAccountId,
+    required DateTime date,
+    String description = '',
+  }) async {
+    if (_currentUserId == null) return;
+    await _firestoreService.createSplitTransfer(
+      _currentUserId!,
+      splits: splits,
+      toAccountId: toAccountId,
+      date: date,
+      description: description,
+    );
+  }
+
   Future<void> createTransaction(Map<String, dynamic> data) async {
     await addTransaction(
       type: data['type'] ?? 'expense',

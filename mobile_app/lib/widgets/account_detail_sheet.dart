@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import '../models/account_model.dart';
 import '../models/transaction_model.dart';
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_typography.dart';
 import '../core/utils/currency_formatter.dart';
 import '../core/utils/date_formatter.dart';
+import 'confirm_dialog.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 import 'stat_card.dart';
 import 'transaction_detail_sheet.dart';
@@ -201,16 +203,17 @@ class _AccountDetailSheetState extends State<AccountDetailSheet> {
     ).toList();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textMuted = isDark ? Colors.grey.shade400 : AppColors.textMuted;
-    final textColor = isDark ? Colors.white : AppColors.textPrimary;
+    final sheetBg = AppColors.surface(isDark);
+    final cardBg = AppColors.surfaceElevated(isDark);
+    final cardBorder = AppColors.border(isDark);
+    final textMuted = AppColors.textHint(isDark);
+    final textColor = AppColors.textMain(isDark);
+    final accentColor = AppColors.accent(isDark);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Account Value & Quick Actions ──
+        // ── Account Value & Action Buttons ──
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -222,56 +225,49 @@ class _AccountDetailSheetState extends State<AccountDetailSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: widget.onEdit,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'CURRENT BALANCE',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                              color: textMuted,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.edit_outlined,
-                              size: 12, color: AppColors.primaryIndigo),
-                        ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CURRENT BALANCE',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: textMuted,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
                         CurrencyFormatter.format(
                           widget.account.balance,
                           symbol: widget.currencySymbol,
                         ),
-                        style: const TextStyle(
+                        style: AppTypography.kpiNumber(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.primaryIndigo,
+                          color: accentColor,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 8),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   OutlinedButton.icon(
                     onPressed: widget.onEdit,
                     icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: const Text('Edit Value'),
+                    label: const Text('Edit'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryIndigo,
+                      foregroundColor: accentColor,
                       side: BorderSide(
-                        color: isDark
-                            ? const Color(0xFF475569)
-                            : const Color(0xFFCBD5E1),
+                        color: AppColors.inputBorder(isDark),
                       ),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
@@ -282,22 +278,28 @@ class _AccountDetailSheetState extends State<AccountDetailSheet> {
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      widget.onDelete();
+                    onPressed: () async {
+                      final confirmed = await ConfirmDialog.show(
+                        context: context,
+                        title: 'Delete Account?',
+                        message:
+                            'Are you sure you want to delete "${widget.account.name}"? It will be moved to Trash.',
+                        confirmLabel: 'Delete',
+                        isDestructive: true,
+                      );
+                      if (confirmed && context.mounted) {
+                        Navigator.of(context).pop();
+                        widget.onDelete();
+                      }
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 15),
                     label: const Text('Delete'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.expenseRed,
+                      foregroundColor: AppColors.expense(isDark),
                       side: BorderSide(
-                        color: isDark
-                            ? AppColors.expenseRed.withValues(alpha: 0.38)
-                            : const Color(0xFFFECACA),
+                        color: AppColors.expense(isDark).withValues(alpha: 0.38),
                       ),
-                      backgroundColor: isDark
-                          ? AppColors.expenseRed.withValues(alpha: 0.14)
-                          : const Color(0xFFFEF2F2),
+                      backgroundColor: AppColors.expenseTint(isDark),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       shape: RoundedRectangleBorder(

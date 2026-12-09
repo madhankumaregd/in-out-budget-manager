@@ -10,10 +10,11 @@ import {
   LabelList,
 } from "recharts";
 import { formatShortValue } from "../utils/budgetHelpers";
+import { useTheme } from "../contexts/ThemeContext";
 
 /**
  * Reusable Monthly Income vs Expense bar chart with wide non-colliding bars
- * and adaptive white value labels.
+ * and adaptive white value labels across Light & Dark themes.
  */
 const MonthlySummaryChart = ({
   monthShort,
@@ -22,6 +23,7 @@ const MonthlySummaryChart = ({
   currencySymbol = "₹",
   height = 340,
 }) => {
+  const { isDark } = useTheme();
   const data = [
     {
       month: monthShort,
@@ -30,10 +32,18 @@ const MonthlySummaryChart = ({
     },
   ];
 
+  const incomeColor = isDark ? "#34D399" : "#047857";
+  const expenseColor = isDark ? "#F87171" : "#DC2626";
+  const gridColor = isDark ? "#272E3A" : "#F1F5F9";
+  const axisColor = isDark ? "#333D4D" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#64748B";
+
   const renderAdaptiveBarLabel = (barColor) => (props) => {
     const { x = 0, y = 0, width = 0, height: barH = 0, value = 0 } = props;
     const displayVal =
-      value > 0 ? `${currencySymbol}${formatShortValue(value)}` : `${currencySymbol}0`;
+      value > 0
+        ? `${currencySymbol}${formatShortValue(value)}`
+        : `${currencySymbol}0`;
     const fitsInside = barH >= 34;
     const baseFont = Math.min(15, Math.max(10, Math.round(width * 0.17)));
     const approxTextWidth = displayVal.length * baseFont * 0.62;
@@ -47,7 +57,7 @@ const MonthlySummaryChart = ({
         <text
           x={x + width / 2}
           y={y + barH / 2}
-          fill="#FFFFFF"
+          fill={isDark ? "#0D1117" : "#FFFFFF"}
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={fontSize}
@@ -82,7 +92,7 @@ const MonthlySummaryChart = ({
         <text
           x={x + width / 2}
           y={pillY + pillHeight / 2}
-          fill="#FFFFFF"
+          fill={isDark ? "#0D1117" : "#FFFFFF"}
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={pillFontSize}
@@ -101,40 +111,59 @@ const MonthlySummaryChart = ({
         barGap={28}
         margin={{ top: 34, right: 16, left: -10, bottom: 0 }}
       >
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
         <XAxis
           dataKey="month"
           tickLine={false}
-          axisLine={{ stroke: "#E2E8F0" }}
+          tick={{ fill: tickColor, fontSize: 12 }}
+          axisLine={{ stroke: axisColor }}
         />
         <YAxis
           tickLine={false}
-          axisLine={{ stroke: "#E2E8F0" }}
+          tick={{ fill: tickColor, fontSize: 12 }}
+          axisLine={{ stroke: axisColor }}
           tickFormatter={formatShortValue}
         />
         <Tooltip
-          formatter={(value) => `${currencySymbol}${value.toLocaleString("en-IN")}`}
+          contentStyle={{
+            backgroundColor: isDark ? "#161B22" : "#0F172A",
+            border: isDark ? "1px solid #272E3A" : "none",
+            borderRadius: "12px",
+            color: "#F3F4F6",
+            fontSize: "12px",
+          }}
+          formatter={(value) =>
+            `${currencySymbol}${value.toLocaleString("en-IN")}`
+          }
         />
-        <Legend />
+        <Legend
+          wrapperStyle={{ fontSize: "12px", color: tickColor }}
+        />
         <Bar
           dataKey="income"
           name="Income"
-          fill="#10B981"
+          fill={incomeColor}
           radius={[12, 12, 0, 0]}
           barSize={90}
           maxBarSize={110}
         >
-          <LabelList dataKey="income" content={renderAdaptiveBarLabel("#10B981")} />
+          <LabelList
+            dataKey="income"
+            content={renderAdaptiveBarLabel(incomeColor)}
+          />
         </Bar>
         <Bar
           dataKey="expense"
           name="Expense"
-          fill="#EF4444"
+          fill={expenseColor}
           radius={[12, 12, 0, 0]}
           barSize={90}
           maxBarSize={110}
         >
-          <LabelList dataKey="expense" content={renderAdaptiveBarLabel("#EF4444")} />
+          <LabelList
+            dataKey="expense"
+            content={renderAdaptiveBarLabel(expenseColor)}
+          />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

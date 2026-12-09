@@ -19,6 +19,7 @@ import {
   checkRegistrationLimit,
   recordRegistration,
 } from "../utils/deviceFingerprint";
+import { markPendingNewAccountDefaults } from "../utils/themeConstants";
 import toast from "react-hot-toast";
 
 const AuthContext = createContext();
@@ -87,6 +88,7 @@ export const AuthProvider = ({ children }) => {
 
     // Record successful registration for device throttling
     await recordRegistration();
+    markPendingNewAccountDefaults();
 
     return userCredential;
   };
@@ -121,6 +123,7 @@ export const AuthProvider = ({ children }) => {
       });
 
       await recordRegistration();
+      markPendingNewAccountDefaults();
     }
     return result;
   };

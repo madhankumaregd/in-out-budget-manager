@@ -8,6 +8,7 @@ import '../services/notification_service.dart';
 import '../services/session_security_service.dart';
 import '../models/user_profile_model.dart';
 import '../core/constants/app_constants.dart';
+import 'theme_provider.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
@@ -438,6 +439,9 @@ class AuthProvider extends ChangeNotifier {
       if (user == null) {
         throw Exception('Google sign-in did not return an authenticated account.');
       }
+      if (_authService.lastSignInCreatedNewAccount) {
+        await ThemeProvider.markPendingNewAccountDefaults();
+      }
       await _verifyServerProfileAndAttach(user);
       return true;
     } on FirebaseAuthException catch (e) {
@@ -480,6 +484,7 @@ class AuthProvider extends ChangeNotifier {
       );
       final user = credential.user ?? _authService.currentUser;
       if (user != null) {
+        await ThemeProvider.markPendingNewAccountDefaults();
         _currentUser = user;
         await _securityService.setSessionExpiredFlag(false);
         await _markActivityRecorded(user.uid, force: true);

@@ -45,7 +45,7 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
   - Interactive popup sheets/modals with swipe-left/right month navigation (`DashboardDetailSheet`, `CategorySpendingSheet`, `MonthlySummarySheet`, `AccountDetailSheet`).
 - **Multi-Account & Transfer Engine**:
   - Supports **Bank Account**, **Savings Account**, **Credit Card**, **Cash Wallet**, **Investment**, and **Other** account types.
-  - Atomic Firestore **Transfers** (and multi-account split transfers on Web), overdraft prevention, daily right-aligned account balance trend graphs, edit/delete (soft-delete to Trash), and zero-balance deletion guard.
+  - Atomic Firestore **Single & Multi-Account Split Transfers** (Mobile `TransferSheet` & Web `TransferModal`), overdraft prevention, daily right-aligned account balance trend graphs, edit/delete (soft-delete to Trash), zero-balance deletion guard, and explicit delete confirmation across **all** delete & sign-out operations (`ConfirmDialog` / `ConfirmModal`).
 - **Transactions & Unified Category Manager**:
   - Seamless horizontal month swipe navigation synchronized with the month header, search bar, type/account filters, custom date range picker, and monthly **Income vs. Expense Category Analysis** modal (`MonthAnalysisSheet` on Mobile).
   - **Single Unified & Editable Category List (Mobile & Web)**: Uses one unified category list everywhere (Income, Expense, Add/Edit modals) (`CategoryManagerDialog` / `CategoryField`). Adding or renaming any category automatically syncs the updated name across all matching active and trashed non-transfer Firestore transactions.
@@ -57,9 +57,9 @@ A cross-platform personal finance, budget tracking, and administrative telemetry
   - High-legibility enlarged Android status-bar `₹` notification icon (`drawable-*/ic_notification.png`), plus offline **Daily 7:00 PM reminder**, **Saturday 11:00 AM Low Balance alert** (`< ₹1,000`), **Saturday 9:00 PM Weekly Summary**, and **7-Day Session Expiry alert** with Android & iOS `UNUserNotificationCenter` support.
 - **Humanized Typography, Adaptive Colors & Text Sizing (Mobile & Web)**:
   - Dual-font editorial hierarchy pairing **Plus Jakarta Sans** (headings & tabular currency figures) with **Inter** (body text, forms & dense lists).
-  - WCAG-checked Light & Dark palette with calm neutral surfaces, Royal Blue Total Balance hero card (Ocean Navy in dark mode), tonal Income/Expense cards, Ocean Teal Transfer indicators, blue app icons/notifications, and smooth radial Light / Dark / System theme burst (`ThemeExplosionEffect`).
-  - Manual **Text Size** selector (`Compact 90%`, `Default 100%`, `Large 115%`, `Extra 130%`) inside **Accounts → Appearance & Text Size** (Mobile) and Web Accounts Profile settings.
-  - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls (Logo/Home trigger, Notification Bell, Bottom Nav) clean and legible.
+  - Shared Light, Dark & System theme across Mobile **and** Web (User & Admin portals), responsive mobile bottom pill navigation + adaptive desktop navbar (`< md` / `>= md`), and responsive mobile card layouts across Admin Management (`AdminUsers`, `AdminDashboard`, `AdminTrash`, `AdminApiKeys`, `AdminSettings`).
+  - Manual **Text Size** selector (`Compact 90%`, `Default 100%`, `Large 115%`, `Extra 130%`) inside **Accounts -> Appearance & Text Size** (Mobile & Web). Fresh installs and newly created accounts automatically initialize to **System** theme and **Default** font size upon first login/onboarding.
+  - Priority-driven responsive top AppBar for small phones (`< 360dp`), keeping High Priority controls clean and legible.
 
 ### 2. Administrator Control Center (`/in-out-manager` & Mobile Admin Shield)
 - **Database Telemetry & Quota Monitoring**: Aggregate `.count()` metrics across `users`, `accounts`, `transactions`, `trash`, and `apiKeys` with `24h` / `7d` / `30d` / custom timeframe views.

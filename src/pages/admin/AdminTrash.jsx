@@ -7,10 +7,19 @@ import {
 } from "../../firebase/adminService";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Trash2, RotateCcw, X, Search, AlertTriangle, Loader,
-  Clock, User, Wallet, ArrowUpDown, RefreshCw,
+  Trash2,
+  RotateCcw,
+  X,
+  Search,
+  Loader,
+  Clock,
+  User,
+  Wallet,
+  ArrowUpDown,
+  RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import ConfirmModal from "../../components/ConfirmModal";
 
 const AdminTrash = () => {
   const [trashItems, setTrashItems] = useState([]);
@@ -18,10 +27,9 @@ const AdminTrash = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [emptyConfirm, setEmptyConfirm] = useState(false);
-  const [emptying, setEmptying] = useState(false);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState(null);
 
   const fetchTrash = async () => {
-    setLoading(true);
     try {
       const items = await getAllTrashItems();
       setTrashItems(items);
@@ -50,6 +58,7 @@ const AdminTrash = () => {
   };
 
   const handlePermanentDelete = async (item) => {
+    if (!item) return;
     try {
       await permanentDeleteTrashItem(item.userId, item.id);
       toast.success("Item permanently deleted");
@@ -60,16 +69,12 @@ const AdminTrash = () => {
   };
 
   const handleEmptyAll = async () => {
-    setEmptying(true);
     try {
       await emptyAllTrash();
       toast.success("All trash emptied");
-      setEmptyConfirm(false);
       await fetchTrash();
     } catch {
       toast.error("Failed to empty trash");
-    } finally {
-      setEmptying(false);
     }
   };
 
@@ -97,18 +102,14 @@ const AdminTrash = () => {
   };
 
   const getItemIcon = (itemType) => {
-    switch (itemType) {
-      case "account":
-        return Wallet;
-      case "transaction":
-        return ArrowUpDown;
-      default:
-        return Trash2;
-    }
+    if (itemType === "account") return Wallet;
+    if (itemType === "transaction") return ArrowUpDown;
+    return Trash2;
   };
 
   const getItemTitle = (item) => {
-    if (item.itemType === "account") return item.data?.name || "Unnamed Account";
+    if (item.itemType === "account")
+      return item.data?.name || "Unnamed Account";
     if (item.itemType === "transaction") {
       return `${item.data?.type || "Transaction"} - ${item.data?.category || "N/A"}`;
     }
@@ -128,41 +129,39 @@ const AdminTrash = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader className="w-10 h-10 text-blue-400 animate-spin" />
+        <Loader className="w-10 h-10 text-blue-600 dark:text-blue-400 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">Trash Bin</h1>
-          <p className="text-gray-500 mt-1 text-sm">
-            {trashItems.length} item{trashItems.length !== 1 ? "s" : ""} in trash
-            — auto-deleted after 30 days
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
+            Trash Bin
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-0.5 text-xs sm:text-sm">
+            {trashItems.length} item{trashItems.length !== 1 ? "s" : ""} in
+            trash — auto-deleted after 30 days
           </p>
         </div>
-        <div className="flex items-center space-x-3">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+        <div className="flex items-center space-x-2.5 self-start sm:self-auto">
+          <button
             onClick={fetchTrash}
-            className="p-2.5 bg-white/5 border border-white/10 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 transition-all"
+            className="p-2.5 bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2530] transition"
+            title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
-          </motion.button>
+          </button>
           {trashItems.length > 0 && (
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+            <button
               onClick={() => setEmptyConfirm(true)}
-              className="flex items-center space-x-2 px-4 py-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 hover:bg-red-500/20 transition-all text-sm"
+              className="flex items-center space-x-2 px-4 py-2.5 bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 transition text-xs sm:text-sm font-semibold"
             >
               <Trash2 className="w-4 h-4" />
               <span>Empty All</span>
-            </motion.button>
+            </button>
           )}
         </div>
       </div>
@@ -170,27 +169,29 @@ const AdminTrash = () => {
       {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search trash items..."
-            className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-600 focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        <div className="flex space-x-2">
+        <div className="flex space-x-1.5 overflow-x-auto">
           {["all", "account", "transaction"].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+              className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap border ${
                 filter === f
-                  ? "bg-blue-500/20 text-blue-300 border border-blue-500/20"
-                  : "bg-white/5 text-gray-400 border border-white/5 hover:bg-white/10"
+                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                  : "bg-white dark:bg-[#161B22] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#272E3A] hover:bg-slate-50 dark:hover:bg-[#1E2530]"
               }`}
             >
-              {f === "all" ? "All" : f.charAt(0).toUpperCase() + f.slice(1) + "s"}
+              {f === "all"
+                ? "All"
+                : f.charAt(0).toUpperCase() + f.slice(1) + "s"}
             </button>
           ))}
         </div>
@@ -199,50 +200,50 @@ const AdminTrash = () => {
       {/* Trash Items */}
       <div className="space-y-3">
         <AnimatePresence mode="popLayout">
-          {filteredItems.map((item, index) => {
+          {filteredItems.map((item) => {
             const ItemIcon = getItemIcon(item.itemType);
             const timeRemaining = getTimeRemaining(item.expiresAt);
-            const isExpiring = item.expiresAt - new Date() < 3 * 24 * 60 * 60 * 1000;
+            const isExpiring =
+              item.expiresAt - new Date() < 3 * 24 * 60 * 60 * 1000;
 
             return (
               <motion.div
                 key={item.id + item.userId}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, x: -100 }}
-                transition={{ delay: index * 0.03 }}
-                className="bg-white/[0.03] backdrop-blur-xl border border-white/5 rounded-2xl p-4 sm:p-5 hover:bg-white/[0.05] transition-all group"
+                exit={{ opacity: 0, x: -50 }}
+                className="bg-white dark:bg-[#161B22] border border-slate-200/80 dark:border-[#272E3A] rounded-2xl p-4 sm:p-5 shadow-xs transition-all"
               >
-                <div className="flex items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-start sm:items-center space-x-4 flex-1 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center space-x-3.5 flex-1 min-w-0">
                     <div
                       className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                         item.itemType === "account"
-                          ? "bg-blue-500/20"
-                          : "bg-amber-500/20"
+                          ? "bg-blue-50 dark:bg-blue-500/15"
+                          : "bg-amber-50 dark:bg-amber-500/15"
                       }`}
                     >
                       <ItemIcon
                         className={`w-5 h-5 ${
                           item.itemType === "account"
-                            ? "text-blue-400"
-                            : "text-amber-400"
+                            ? "text-blue-600 dark:text-blue-400"
+                            : "text-amber-600 dark:text-amber-400"
                         }`}
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-white truncate">
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                         {getItemTitle(item)}
                       </p>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {getItemSubtitle(item)}
                       </p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-                        <span className="flex items-center space-x-1 text-xs text-gray-600">
+                        <span className="flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400">
                           <User className="w-3 h-3" />
                           <span>{item.userName}</span>
                         </span>
-                        <span className="flex items-center space-x-1 text-xs text-gray-600">
+                        <span className="flex items-center space-x-1 text-xs text-slate-500 dark:text-slate-400">
                           <Clock className="w-3 h-3" />
                           <span>
                             Deleted{" "}
@@ -253,10 +254,10 @@ const AdminTrash = () => {
                           </span>
                         </span>
                         <span
-                          className={`text-xs px-2 py-0.5 rounded-full ${
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                             isExpiring
-                              ? "bg-red-500/10 text-red-400"
-                              : "bg-gray-500/10 text-gray-500"
+                              ? "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400"
+                              : "bg-slate-100 dark:bg-[#1E2530] text-slate-600 dark:text-slate-300"
                           }`}
                         >
                           {timeRemaining}
@@ -265,25 +266,22 @@ const AdminTrash = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-2 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
+                  <div className="flex items-center space-x-2 self-end sm:self-auto shrink-0">
+                    <button
                       onClick={() => handleRestore(item)}
-                      className="p-2.5 bg-emerald-500/10 rounded-xl text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                      className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition text-xs font-semibold"
                       title="Restore"
                     >
-                      <RotateCcw className="w-4 h-4" />
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => handlePermanentDelete(item)}
-                      className="p-2.5 bg-red-500/10 rounded-xl text-red-400 hover:bg-red-500/20 transition-colors"
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Restore</span>
+                    </button>
+                    <button
+                      onClick={() => setPendingDeleteItem(item)}
+                      className="p-2 bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 transition"
                       title="Delete Permanently"
                     >
                       <X className="w-4 h-4" />
-                    </motion.button>
+                    </button>
                   </div>
                 </div>
               </motion.div>
@@ -292,84 +290,47 @@ const AdminTrash = () => {
         </AnimatePresence>
 
         {filteredItems.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-20"
-          >
-            <div className="w-20 h-20 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center">
-              <Trash2 className="w-10 h-10 text-gray-700" />
+          <div className="bg-white dark:bg-[#161B22] border border-slate-200/80 dark:border-[#272E3A] rounded-2xl text-center py-16 px-4">
+            <div className="w-16 h-16 mx-auto mb-3 bg-slate-100 dark:bg-[#1E2530] rounded-2xl flex items-center justify-center">
+              <Trash2 className="w-8 h-8 text-slate-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-400 mb-1">
+            <h3 className="text-base font-bold text-slate-700 dark:text-slate-200 mb-1">
               Trash is Empty
             </h3>
-            <p className="text-sm text-gray-600">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {searchQuery
                 ? "No items match your search"
                 : "Deleted items will appear here"}
             </p>
-          </motion.div>
+          </div>
         )}
       </div>
 
-      {/* Empty All Confirmation */}
-      <AnimatePresence>
-        {emptyConfirm && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setEmptyConfirm(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-slate-900 border border-red-500/20 rounded-2xl w-full max-w-sm p-6 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="w-12 h-12 bg-red-500/20 rounded-xl flex items-center justify-center">
-                  <AlertTriangle className="w-6 h-6 text-red-400" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">Empty Trash</h3>
-                  <p className="text-sm text-gray-500">
-                    {trashItems.length} items will be permanently deleted
-                  </p>
-                </div>
-              </div>
-              <p className="text-sm text-gray-400 mb-6">
-                This will permanently delete all items in trash across all users.
-                This action cannot be undone.
-              </p>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setEmptyConfirm(false)}
-                  className="flex-1 py-2.5 bg-white/5 border border-white/10 rounded-xl text-gray-300 hover:bg-white/10 transition-all text-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleEmptyAll}
-                  disabled={emptying}
-                  className="flex-1 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-500 transition-all disabled:opacity-50 text-sm font-semibold flex items-center justify-center space-x-2"
-                >
-                  {emptying ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Trash2 className="w-4 h-4" />
-                      <span>Empty All</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteItem)}
+        onClose={() => setPendingDeleteItem(null)}
+        onConfirm={() => handlePermanentDelete(pendingDeleteItem)}
+        title="Permanently Delete Item?"
+        message={
+          pendingDeleteItem
+            ? `Permanently delete "${getItemTitle(pendingDeleteItem)}" from trash? This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Forever"
+        tone="danger"
+      />
+
+      <ConfirmModal
+        isOpen={emptyConfirm}
+        onClose={() => setEmptyConfirm(false)}
+        onConfirm={handleEmptyAll}
+        title="Empty All Trash?"
+        message={`This will permanently delete all ${trashItems.length} item${
+          trashItems.length === 1 ? "" : "s"
+        } across all users. This action cannot be undone.`}
+        confirmLabel="Empty All"
+        tone="danger"
+      />
     </div>
   );
 };

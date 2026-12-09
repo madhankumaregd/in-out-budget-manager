@@ -32,8 +32,10 @@ enum AppTextScaleOption {
 class ThemeProvider extends ChangeNotifier {
   static const String _prefKey = 'app_theme_mode';
   static const String _textScalePrefKey = 'app_text_scale';
+  static const String _pendingNewAccountDefaultsKey =
+      'pending_new_account_ui_defaults';
 
-  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode _themeMode = ThemeMode.system;
   AppTextScaleOption _textScaleOption = AppTextScaleOption.standard;
   bool? _transitionOverlayDarkOverride;
 
@@ -76,14 +78,24 @@ class ThemeProvider extends ChangeNotifier {
       final saved = prefs.getString(_prefKey);
       if (saved == 'dark') {
         _themeMode = ThemeMode.dark;
-      } else if (saved == 'system') {
-        _themeMode = ThemeMode.system;
-      } else {
+      } else if (saved == 'light') {
         _themeMode = ThemeMode.light;
+      } else {
+        _themeMode = ThemeMode.system;
       }
 
       _textScaleOption =
           AppTextScaleOption.fromName(prefs.getString(_textScalePrefKey));
+
+      final hasPendingDefaults =
+          prefs.getBool(_pendingNewAccountDefaultsKey) ?? false;
+      if (hasPendingDefaults) {
+        _themeMode = ThemeMode.system;
+        _textScaleOption = AppTextScaleOption.standard;
+        await prefs.setString(_prefKey, 'system');
+        await prefs.setString(_textScalePrefKey, AppTextScaleOption.standard.name);
+        await prefs.remove(_pendingNewAccountDefaultsKey);
+      }
       notifyListeners();
     } catch (_) {}
   }
@@ -108,6 +120,44 @@ class ThemeProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_textScalePrefKey, option.name);
     } catch (_) {}
+  }
+
+  /// Flags that a brand-new account was just created so the first authenticated
+  /// entry resets Theme = System and Text Size = Default once.
+  static Future<void> markPendingNewAccountDefaults() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_pendingNewAccountDefaultsKey, true);
+    } catch (_) {}
+  }
+
+  /// Resets appearance to System theme and Default (1.0x) text scale.
+  Future<void> resetToSystemDefaults() async {
+    _themeMode = ThemeMode.system;
+    _textScaleOption = AppTextScaleOption.standard;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKey, 'system');
+      await prefs.setString(
+        _textScalePrefKey,
+        AppTextScaleOption.standard.name,
+      );
+      await prefs.remove(_pendingNewAccountDefaultsKey);
+    } catch (_) {}
+  }
+
+  /// Applies System + Default UI settings once after new-account creation.
+  Future<bool> consumePendingNewAccountDefaults() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pending = prefs.getBool(_pendingNewAccountDefaultsKey) ?? false;
+      if (!pending) return false;
+      await resetToSystemDefaults();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> toggleTheme([BuildContext? context]) async {

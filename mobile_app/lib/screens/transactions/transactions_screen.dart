@@ -8,6 +8,7 @@ import '../../models/transaction_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/budget_provider.dart';
 import '../../widgets/anchored_dropdown_field.dart';
+import '../../widgets/confirm_dialog.dart';
 import '../../widgets/transaction_tile.dart';
 import '../../widgets/transaction_detail_sheet.dart';
 import '../../widgets/edit_transaction_sheet.dart';
@@ -224,7 +225,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _confirmDelete(BuildContext context, TransactionModel transaction) async {
-    // Delete immediately without confirmation popup; users should see it as directly deleted
+    final confirmed = await ConfirmDialog.show(
+      context: context,
+      title: 'Delete Transaction?',
+      message:
+          'Are you sure you want to delete this transaction for ${transaction.category}? Account balance will be restored automatically.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
     try {
       await context.read<BudgetProvider>().deleteTransaction(transaction.id);
       if (context.mounted) {

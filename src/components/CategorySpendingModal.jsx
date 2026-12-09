@@ -6,14 +6,19 @@ import {
   CATEGORY_CHART_COLORS,
   isTransactionInMonth,
 } from "../utils/budgetHelpers";
+import { useTheme } from "../contexts/ThemeContext";
 
 const CategorySpendingModal = ({
   isOpen,
   onClose,
   transactions = [],
   currencySymbol = "₹",
+  initialMonth = null,
 }) => {
-  const [selectedMonth, setSelectedMonth] = useState(() => new Date());
+  const { isDark } = useTheme();
+  const [selectedMonth, setSelectedMonth] = useState(
+    () => initialMonth || new Date()
+  );
   const touchStart = useRef(null);
 
   if (!isOpen) return null;
@@ -41,7 +46,6 @@ const CategorySpendingModal = ({
     if (Math.abs(dy) > Math.abs(dx) && dy > 65) {
       onClose();
     } else if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
-      // Consistent with mobile app: drag left-to-right -> prev month, right-to-left -> next month
       if (dx > 0) handlePrevMonth();
       else handleNextMonth();
     }
@@ -81,51 +85,51 @@ const CategorySpendingModal = ({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 flex flex-col"
+        className="bg-white dark:bg-[#161B22] rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-[#272E3A] flex flex-col"
       >
         <div className="w-full flex justify-center pb-2 cursor-grab">
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
+          <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full" />
         </div>
 
-        {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-gray-100">
+        <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-[#272E3A]">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 bg-red-50 rounded-2xl flex items-center justify-center shrink-0">
-              <PieChartIcon className="w-6 h-6 text-red-500" />
+            <div className="w-11 h-11 bg-red-50 dark:bg-red-500/15 rounded-2xl flex items-center justify-center shrink-0">
+              <PieChartIcon className="w-6 h-6 text-red-600 dark:text-red-400" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-800">Spending by Category</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                Spending by Category
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Browse category spending across months
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition"
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl transition"
             title="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Month Navigator */}
-        <div className="flex items-center justify-between py-2.5 px-3 bg-gray-50 rounded-xl my-4 border border-gray-100">
+        <div className="flex items-center justify-between py-2.5 px-3 bg-slate-50 dark:bg-[#1E2530] rounded-xl my-4 border border-slate-200/80 dark:border-[#272E3A]">
           <button
             onClick={handlePrevMonth}
-            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            className="p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-slate-300 transition"
             title="Previous Month"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="flex flex-col items-center">
-            <span className="text-sm font-bold text-gray-800">
+            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {format(selectedMonth, "MMMM yyyy")}
             </span>
             {!isCurrentMonth && (
               <button
                 onClick={handleCurrentMonth}
-                className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5"
+                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15 px-2 py-0.5 rounded-md mt-0.5"
               >
                 Jump to Current Month
               </button>
@@ -133,55 +137,54 @@ const CategorySpendingModal = ({
           </div>
           <button
             onClick={handleNextMonth}
-            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            className="p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-slate-300 transition"
             title="Next Month"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Total Spent Banner */}
-        <div className="bg-red-50 border border-red-100 rounded-2xl p-4 flex items-center justify-between mb-4">
+        <div className="bg-red-50 dark:bg-red-500/10 border border-red-200/70 dark:border-red-500/30 rounded-2xl p-4 flex items-center justify-between mb-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-red-600">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-400">
               Total Spent · {format(selectedMonth, "MMMM yyyy")}
             </p>
-            <p className="text-2xl font-extrabold text-red-600 mt-0.5">
-              -{currencySymbol}
+            <p className="text-2xl font-extrabold font-display tabular-nums text-red-600 dark:text-red-400 mt-0.5">
+              −{currencySymbol}
               {totalSpent.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </p>
           </div>
-          <div className="text-right text-xs text-gray-600">
+          <div className="text-right text-xs text-slate-600 dark:text-slate-300">
             <p className="font-bold">{monthExpenses.length} txns</p>
-            <p className="text-gray-400">{sortedCategories.length} categories</p>
+            <p className="text-slate-400">{sortedCategories.length} categories</p>
           </div>
         </div>
 
         {sortedCategories.length === 0 ? (
-          <div className="py-12 text-center bg-gray-50 rounded-2xl border border-gray-100">
-            <PieChartIcon className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-gray-600">
+          <div className="py-12 text-center bg-slate-50 dark:bg-[#1E2530] rounded-2xl border border-slate-200/70 dark:border-[#272E3A]">
+            <PieChartIcon className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               No spending recorded in {format(selectedMonth, "MMMM yyyy")}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               Use arrows or swipe left / right to browse other months
             </p>
           </div>
         ) : (
           <>
             {dominant && (
-              <div className="bg-gradient-to-r from-red-50 to-rose-50 border border-red-200/60 rounded-2xl p-3.5 flex items-center gap-3 mb-4">
+              <div className="bg-red-50/70 dark:bg-red-500/10 border border-red-200/60 dark:border-red-500/25 rounded-2xl p-3.5 flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
-                  <Flame className="w-5 h-5 text-red-600" />
+                  <Flame className="w-5 h-5 text-red-600 dark:text-red-400" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-red-600">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-red-600 dark:text-red-400">
                     Top Spending Category
                   </p>
-                  <p className="text-sm font-bold text-gray-800">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {dominant.name} · {dominantPct}%
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {currencySymbol}
                     {dominant.value.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
@@ -192,7 +195,7 @@ const CategorySpendingModal = ({
               </div>
             )}
 
-            <div className="bg-gray-50 border border-gray-100 rounded-2xl p-4">
+            <div className="bg-slate-50 dark:bg-[#1E2530] border border-slate-200/70 dark:border-[#272E3A] rounded-2xl p-4">
               <div className="w-full h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -213,6 +216,13 @@ const CategorySpendingModal = ({
                       ))}
                     </Pie>
                     <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#161B22" : "#0F172A",
+                        border: isDark ? "1px solid #272E3A" : "none",
+                        borderRadius: "10px",
+                        color: "#F3F4F6",
+                        fontSize: "12px",
+                      }}
                       formatter={(value) =>
                         `${currencySymbol}${Number(value).toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
@@ -223,7 +233,7 @@ const CategorySpendingModal = ({
                 </ResponsiveContainer>
               </div>
 
-              <div className="border-t border-gray-200 pt-4 mt-2 space-y-3">
+              <div className="border-t border-slate-200 dark:border-[#272E3A] pt-4 mt-2 space-y-3">
                 {sortedCategories.map((cat, idx) => {
                   const color = CATEGORY_CHART_COLORS[idx % CATEGORY_CHART_COLORS.length];
                   const pct = totalSpent > 0 ? (cat.value / totalSpent) * 100 : 0;
@@ -235,15 +245,15 @@ const CategorySpendingModal = ({
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: color }}
                           />
-                          <span className="font-bold text-gray-800 truncate">
+                          <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
                             {cat.name}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-gray-400">
+                          <span className="text-slate-400">
                             {catCounts[cat.name] || 1} tx · {pct.toFixed(1)}%
                           </span>
-                          <span className="font-bold text-gray-800">
+                          <span className="font-bold font-display tabular-nums text-slate-900 dark:text-slate-100">
                             {currencySymbol}
                             {cat.value.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
@@ -251,7 +261,7 @@ const CategorySpendingModal = ({
                           </span>
                         </div>
                       </div>
-                      <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-slate-200 dark:bg-[#272E3A] rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full"
                           style={{

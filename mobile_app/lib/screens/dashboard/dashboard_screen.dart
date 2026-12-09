@@ -88,6 +88,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           description: description,
         );
       },
+      onSplitSave: ({
+        required splits,
+        required toAccountId,
+        required date,
+        required description,
+      }) async {
+        await budget.addSplitTransfer(
+          splits: splits,
+          toAccountId: toAccountId,
+          date: date,
+          description: description,
+        );
+      },
     );
   }
 

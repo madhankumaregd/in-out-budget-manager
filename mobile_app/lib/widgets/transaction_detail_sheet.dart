@@ -5,6 +5,7 @@ import '../models/transaction_model.dart';
 import '../providers/budget_provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
+import 'confirm_dialog.dart';
 import 'swipe_dismiss_bottom_sheet.dart';
 
 class TransactionDetailSheet extends StatelessWidget {
@@ -237,12 +238,22 @@ class TransactionDetailSheet extends StatelessWidget {
         // ── Large Thumb-Friendly Action Buttons (Edit & Delete) ──
         Row(
           children: [
-            // Delete Button (Immediate Delete - No Confirmation Popup)
+            // Delete Button (Requires Confirmation)
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop(); // Dismiss bottom sheet immediately
-                  onDelete();
+                onPressed: () async {
+                  final confirmed = await ConfirmDialog.show(
+                    context: context,
+                    title: 'Delete Transaction?',
+                    message:
+                        'Are you sure you want to delete this transaction for ${transaction.category}? Account balance will be restored automatically.',
+                    confirmLabel: 'Delete',
+                    isDestructive: true,
+                  );
+                  if (confirmed && context.mounted) {
+                    Navigator.of(context).pop();
+                    onDelete();
+                  }
                 },
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 label: const Text('Delete', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),

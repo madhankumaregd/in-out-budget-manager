@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useTheme } from "../contexts/ThemeContext";
 import { useNavigate } from "react-router-dom";
 import { updateDoc, doc } from "firebase/firestore";
 import { db } from "../firebase/firebase";
@@ -26,6 +27,7 @@ const countryCodes = [
 
 const Onboarding = () => {
   const { currentUser, userProfile, logout, setUserProfile } = useAuth();
+  const { consumePendingNewAccountDefaults } = useTheme();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
@@ -38,13 +40,14 @@ const Onboarding = () => {
       ? 2
       : 3);
 
-  // Phone state
   const [countryCode, setCountryCode] = useState("+91");
   const [phoneNumber, setPhoneNumber] = useState("");
-
-  // Profile state
   const [displayName, setDisplayName] = useState("");
   const [currency, setCurrency] = useState("INR");
+
+  useEffect(() => {
+    consumePendingNewAccountDefaults();
+  }, [consumePendingNewAccountDefaults]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -58,7 +61,6 @@ const Onboarding = () => {
     }
   }, [currentUser, userProfile, navigate]);
 
-  // Clean up recaptcha
   useEffect(() => {
     return () => {
       if (window.recaptchaVerifier) {
@@ -97,6 +99,7 @@ const Onboarding = () => {
       if (!userProfile?.displayName) {
         setStep(3);
       } else {
+        consumePendingNewAccountDefaults();
         navigate("/dashboard");
       }
     } catch (err) {
@@ -108,17 +111,22 @@ const Onboarding = () => {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!displayName) {
+    if (!displayName.trim()) {
       toast.error("Name is required");
       return;
     }
     setLoading(true);
     try {
       await updateDoc(doc(db, "users", currentUser.uid), {
-        displayName,
+        displayName: displayName.trim(),
         currency,
       });
-      setUserProfile((prev) => ({ ...prev, displayName, currency }));
+      setUserProfile((prev) => ({
+        ...prev,
+        displayName: displayName.trim(),
+        currency,
+      }));
+      consumePendingNewAccountDefaults();
       toast.success("Profile completed!");
       navigate("/dashboard");
     } catch (err) {
@@ -134,26 +142,33 @@ const Onboarding = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-500 via-blue-500 to-pink-500 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/20"></div>
+    <div className="min-h-screen bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#2563EB] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/15 pointer-events-none" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative w-full max-w-lg bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8 md:p-12 overflow-hidden"
+        className="relative w-full max-w-lg bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] rounded-3xl shadow-2xl p-6 sm:p-10 overflow-hidden"
       >
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-800">Setup Account</h1>
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+              Setup Account
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Step {step} of 3
+            </p>
+          </div>
           <button
             onClick={handleLogout}
-            className="text-gray-400 hover:text-red-500 transition-colors"
+            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
             title="Logout"
           >
             <LogOut className="w-5 h-5" />
           </button>
         </div>
 
-        <div id="recaptcha-container"></div>
+        <div id="recaptcha-container" />
 
         <AnimatePresence mode="wait">
           {step === 1 && (
@@ -164,15 +179,15 @@ const Onboarding = () => {
               exit={{ opacity: 0, x: 20 }}
               className="text-center"
             >
-              <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Mail className="w-10 h-10 text-blue-500" />
+              <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/15 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Mail className="w-10 h-10 text-blue-600 dark:text-blue-400" />
               </div>
-              <h2 className="text-xl font-bold text-gray-800 mb-2">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">
                 Verify your email
               </h2>
-              <p className="text-gray-500 mb-8">
+              <p className="text-slate-500 dark:text-slate-400 text-sm mb-8 leading-relaxed">
                 We've sent a verification link to <br />
-                <span className="font-semibold text-gray-800">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
                   {currentUser?.email}
                 </span>
                 <br />
@@ -181,7 +196,7 @@ const Onboarding = () => {
               <button
                 onClick={checkEmailVerified}
                 disabled={loading}
-                className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? (
                   <RefreshCw className="w-5 h-5 animate-spin" />
@@ -204,27 +219,27 @@ const Onboarding = () => {
               onSubmit={handleSavePhone}
               className="space-y-6"
             >
-              <div className="text-center mb-6">
-                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Phone className="w-10 h-10 text-blue-500" />
+              <div className="text-center mb-4">
+                <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/15 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Phone className="w-10 h-10 text-blue-600 dark:text-blue-400" />
                 </div>
-                <h2 className="text-xl font-bold text-gray-800 mb-1">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-1">
                   Add Phone Number
                 </h2>
-                <p className="text-gray-500 text-sm">
+                <p className="text-slate-500 dark:text-slate-400 text-sm">
                   Required for account recovery
                 </p>
               </div>
 
               <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">
+                <label className="block text-slate-700 dark:text-slate-300 text-sm font-semibold mb-2">
                   Phone Number
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <select
                     value={countryCode}
                     onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-1/3 px-3 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 bg-white"
+                    className="sm:w-2/5 px-3 py-3 border border-slate-200 dark:border-[#333D4D] rounded-xl focus:outline-none focus:border-blue-500 bg-slate-50 dark:bg-[#1E2530] text-slate-900 dark:text-slate-100 text-sm"
                   >
                     {countryCodes.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -237,7 +252,7 @@ const Onboarding = () => {
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="9876543210"
-                    className="w-2/3 px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                    className="sm:w-3/5 px-4 py-3 border border-slate-200 dark:border-[#333D4D] bg-slate-50 dark:bg-[#1E2530] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-sm"
                     required
                   />
                 </div>
@@ -246,15 +261,13 @@ const Onboarding = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? "Saving..." : "Save & Continue"}
                 <ArrowRight className="w-5 h-5" />
               </button>
             </motion.form>
           )}
-
-
 
           {step === 3 && (
             <motion.form
@@ -265,40 +278,40 @@ const Onboarding = () => {
               onSubmit={handleSaveProfile}
               className="space-y-6"
             >
-              <div className="text-center mb-6">
-                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <User className="w-10 h-10 text-blue-500" />
+              <div className="text-center mb-4">
+                <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/15 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <User className="w-10 h-10 text-blue-600 dark:text-blue-400" />
                 </div>
-                <h2 className="text-xl font-bold text-gray-800 mb-1">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-1">
                   Final Touches
                 </h2>
-                <p className="text-gray-500 text-sm">
+                <p className="text-slate-500 dark:text-slate-400 text-sm">
                   Let's personalize your experience
                 </p>
               </div>
 
               <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">
+                <label className="block text-slate-700 dark:text-slate-300 text-sm font-semibold mb-2">
                   Display Name
                 </label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="John Doe"
-                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                  placeholder="Your name"
+                  className="w-full px-4 py-3 border border-slate-200 dark:border-[#333D4D] bg-slate-50 dark:bg-[#1E2530] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-sm"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">
+                <label className="block text-slate-700 dark:text-slate-300 text-sm font-semibold mb-2">
                   Preferred Currency
                 </label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full px-4 py-3.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 bg-white"
+                  className="w-full px-4 py-3 border border-slate-200 dark:border-[#333D4D] bg-slate-50 dark:bg-[#1E2530] text-slate-900 dark:text-slate-100 rounded-xl focus:outline-none focus:border-blue-500 text-sm"
                 >
                   <option value="INR">Indian Rupee (₹)</option>
                   <option value="USD">US Dollar ($)</option>
@@ -310,7 +323,7 @@ const Onboarding = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? "Saving..." : "Go to Dashboard"}
                 <ArrowRight className="w-5 h-5" />

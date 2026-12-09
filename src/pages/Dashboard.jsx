@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useTheme } from "../contexts/ThemeContext";
 import {
   getUserAccounts,
   createAccount,
@@ -15,10 +16,10 @@ import {
   Cell,
 } from "recharts";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  Plus, 
-  TrendingUp, 
-  TrendingDown, 
+import {
+  Plus,
+  TrendingUp,
+  TrendingDown,
   Wallet,
   ArrowUpCircle,
   ArrowDownCircle,
@@ -26,7 +27,9 @@ import {
   Loader,
   Shield,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Building,
+  CreditCard,
 } from "lucide-react";
 import MonthlySummaryChart from "../components/MonthlySummaryChart";
 const AddAccountModal = lazy(() => import("../components/AddAccountModal"));
@@ -41,10 +44,11 @@ import {
   isInitialBalanceTx,
   isTransactionInMonth,
 } from "../utils/budgetHelpers";
-import toast from 'react-hot-toast';
+import toast from "react-hot-toast";
 
 const Dashboard = () => {
   const { currentUser, userProfile, currencySymbol, isAdmin } = useAuth();
+  const { isDark } = useTheme();
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -62,53 +66,9 @@ const Dashboard = () => {
   });
   const statsTouchStartX = useRef(null);
 
-  useEffect(() => {
+  const fetchData = useCallback(async () => {
     if (!currentUser) return;
-    
-    let isMounted = true;
-    
-    const fetchData = async () => {
-      if (!isMounted) return;
-      setLoading(true);
-      
-      try {
-        const [accountsData, transactionsData] = await Promise.all([
-          getUserAccounts(currentUser.uid),
-          getUserTransactions(currentUser.uid),
-        ]);
-        
-        if (isMounted) {
-          setAccounts(accountsData || []);
-          setTransactions(transactionsData || []);
-          evaluateAndSyncNotifications(
-            currentUser.uid,
-            accountsData || [],
-            transactionsData || [],
-            currencySymbol
-          );
-        }
-      } catch (error) {
-        console.error("Error loading data:", error);
-        toast.error("Failed to load data");
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-    
-    fetchData();
-    
-    return () => {
-      isMounted = false;
-    };
-  }, [currentUser, currencySymbol]);
-
-  const handleAddAccount = async (accountData) => {
-    if (!currentUser) return;
-    
     try {
-      await createAccount(currentUser.uid, accountData);
       const [accountsData, transactionsData] = await Promise.all([
         getUserAccounts(currentUser.uid),
         getUserTransactions(currentUser.uid),
@@ -121,6 +81,26 @@ const Dashboard = () => {
         transactionsData || [],
         currencySymbol
       );
+    } catch (error) {
+      console.error("Error loading data:", error);
+      toast.error("Failed to load data");
+    } finally {
+      setLoading(false);
+    }
+  }, [currentUser, currencySymbol]);
+
+  useEffect(() => {
+    const init = async () => {
+      await fetchData();
+    };
+    init();
+  }, [fetchData]);
+
+  const handleAddAccount = async (accountData) => {
+    if (!currentUser) return;
+    try {
+      await createAccount(currentUser.uid, accountData);
+      await fetchData();
       toast.success("Account created successfully!");
     } catch (error) {
       console.error("Error adding account:", error);
@@ -130,21 +110,9 @@ const Dashboard = () => {
 
   const handleAddTransaction = async (transactionData) => {
     if (!currentUser) return;
-    
     try {
       await createTransaction(currentUser.uid, transactionData);
-      const [accountsData, transactionsData] = await Promise.all([
-        getUserAccounts(currentUser.uid),
-        getUserTransactions(currentUser.uid),
-      ]);
-      setAccounts(accountsData || []);
-      setTransactions(transactionsData || []);
-      evaluateAndSyncNotifications(
-        currentUser.uid,
-        accountsData || [],
-        transactionsData || [],
-        currencySymbol
-      );
+      await fetchData();
       toast.success("Transaction added successfully!");
     } catch (error) {
       console.error("Error adding transaction:", error);
@@ -155,7 +123,7 @@ const Dashboard = () => {
 
   const totalBalance = accounts.reduce(
     (sum, acc) => sum + (acc.balance || 0),
-    0,
+    0
   );
 
   const now = new Date();
@@ -168,7 +136,6 @@ const Dashboard = () => {
   const currentMonthTransactions = transactions.filter((t) =>
     isTransactionInMonth(t, now)
   );
-
   const currentMonthIncomeTxs = currentMonthTransactions.filter(
     (t) => t.type === "income" && !isInitialBalanceTx(t)
   );
@@ -180,7 +147,6 @@ const Dashboard = () => {
     (sum, t) => sum + (t.amount || 0),
     0
   );
-
   const totalExpense = currentMonthExpenseTxs.reduce(
     (sum, t) => sum + (t.amount || 0),
     0
@@ -225,49 +191,56 @@ const Dashboard = () => {
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value);
 
-  const COLORS = CATEGORY_CHART_COLORS;
+  const getAccountIcon = (type) => {
+    if (type === "bank") return Building;
+    if (type === "credit_card") return CreditCard;
+    return Wallet;
+  };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader className="w-12 h-12 text-blue-600 animate-spin" />
+      <div className="flex items-center justify-center min-h-[70vh]">
+        <Loader className="w-10 h-10 text-blue-600 dark:text-blue-400 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
+    <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#0D1117] pb-24 md:pb-8 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+        {/* Welcome Header (matches Mobile App) */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6 md:mb-8"
+          className="mb-5 md:mb-7"
         >
-          <h1 className="text-2xl md:text-3xl font-bold font-display text-slate-900 tracking-tight">
-            Welcome back,{" "}
-            <span className="text-blue-600">
-              {userProfile?.displayName || 'User'}!
-            </span>
+          <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+            Welcome back,
+          </p>
+          <div className="flex flex-wrap items-center gap-2 mt-0.5">
+            <h1 className="text-2xl md:text-3xl font-bold font-display text-slate-900 dark:text-slate-100 tracking-tight">
+              {userProfile?.displayName || "User"}
+            </h1>
             {isAdmin && (
-              <span className="inline-flex items-center space-x-1 ml-2.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 align-middle">
-                <Shield className="w-3.5 h-3.5 text-blue-600 mr-1" />
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
+                <Shield className="w-3.5 h-3.5 mr-1" />
                 Admin
               </span>
             )}
-          </h1>
-          <p className="text-slate-600 mt-1 text-sm">Here's your financial overview</p>
+          </div>
         </motion.div>
 
-        {/* Stats Cards */}
+        {/* Stats Month Banner (when viewing past/future month) */}
         {!isStatsCurrentMonth && (
-          <div className="flex items-center justify-between mb-3 px-1">
-            <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
               <button
                 onClick={() =>
-                  setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))
+                  setStatsMonth(
+                    (m) => new Date(m.getFullYear(), m.getMonth() - 1, 1)
+                  )
                 }
-                className="p-1 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition"
+                className="p-1.5 rounded-lg bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] hover:bg-slate-100 dark:hover:bg-[#1E2530] transition"
                 title="Previous Month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -280,9 +253,11 @@ const Dashboard = () => {
               </span>
               <button
                 onClick={() =>
-                  setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))
+                  setStatsMonth(
+                    (m) => new Date(m.getFullYear(), m.getMonth() + 1, 1)
+                  )
                 }
-                className="p-1 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition"
+                className="p-1.5 rounded-lg bg-white dark:bg-[#161B22] border border-slate-200 dark:border-[#272E3A] hover:bg-slate-100 dark:hover:bg-[#1E2530] transition"
                 title="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -292,15 +267,16 @@ const Dashboard = () => {
               onClick={() =>
                 setStatsMonth(new Date(now.getFullYear(), now.getMonth(), 1))
               }
-              className="text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-lg transition"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 px-3 py-1 rounded-lg transition"
             >
               Jump to Current Month
             </button>
           </div>
         )}
 
+        {/* Mobile Hero Card + Tonal Pair (matches Mobile App) / Desktop 3-Column Row */}
         <div
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
+          className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 mb-6 md:mb-8"
           onTouchStart={(e) => {
             statsTouchStartX.current = e.touches[0].clientX;
           }}
@@ -309,187 +285,227 @@ const Dashboard = () => {
             const deltaX = e.changedTouches[0].clientX - statsTouchStartX.current;
             statsTouchStartX.current = null;
             if (deltaX > 50) {
-              setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1));
+              setStatsMonth(
+                (m) => new Date(m.getFullYear(), m.getMonth() - 1, 1)
+              );
             } else if (deltaX < -50) {
-              setStatsMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1));
+              setStatsMonth(
+                (m) => new Date(m.getFullYear(), m.getMonth() + 1, 1)
+              );
             }
           }}
         >
+          {/* Total Balance Hero Card (spans full 2 cols on mobile, 1 col on desktop) */}
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-            whileHover={{ scale: 1.015, y: -2 }}
+            whileHover={{ scale: 1.01, y: -2 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("accounts")}
-            className="bg-gradient-to-br from-blue-700 to-blue-600 rounded-2xl border border-blue-700 shadow-md p-5 md:p-6 text-white cursor-pointer hover:shadow-lg transition-all"
+            className="col-span-2 md:col-span-1 bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] dark:from-[#172554] dark:to-[#1E3A8A] rounded-2xl border border-blue-700/80 dark:border-blue-900/60 shadow-md p-5 md:p-6 text-white cursor-pointer hover:shadow-lg transition-all"
           >
-            <div className="flex items-center justify-between mb-3 md:mb-4">
+            <div className="flex items-center justify-between mb-3">
               <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
                 <Wallet className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xs md:text-sm font-semibold text-blue-100">Total Balance</span>
+              <span className="text-xs md:text-sm font-semibold text-blue-100">
+                Total Balance
+              </span>
             </div>
-            <p className="text-3xl md:text-4xl font-extrabold font-display tabular-nums tracking-tight">
-              {currencySymbol}{totalBalance.toLocaleString('en-IN')}
+            <p className="text-3xl md:text-4xl font-extrabold font-display tabular-nums tracking-tight truncate">
+              {currencySymbol}
+              {totalBalance.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs md:text-sm text-blue-100 mt-1.5">Across {accounts.length} accounts</p>
+            <p className="text-xs md:text-sm text-blue-100 mt-1.5">
+              Across {accounts.length}{" "}
+              {accounts.length === 1 ? "account" : "accounts"}
+            </p>
           </motion.div>
 
+          {/* Income Tonal Card */}
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-            whileHover={{ scale: 1.015, y: -2 }}
+            whileHover={{ scale: 1.01, y: -2 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("income")}
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
+            className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-4 sm:p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
           >
-            <div className="flex items-center justify-between mb-3 md:mb-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-emerald-700" />
+            <div className="flex items-center justify-between mb-2.5 md:mb-3">
+              <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-emerald-700 dark:text-emerald-400" />
               </div>
-              <span className="text-xs md:text-sm font-semibold text-slate-600">Income ({statsMonthShort})</span>
+              <span className="text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-300 truncate ml-1">
+                Income ({statsMonthShort})
+              </span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold font-display tabular-nums text-emerald-700">
-              +{currencySymbol}{statsIncome.toLocaleString('en-IN')}
+            <p className="text-lg sm:text-2xl md:text-3xl font-bold font-display tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
+              +{currencySymbol}
+              {statsIncome.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs md:text-sm text-slate-500 mt-1.5">From {statsIncomeTxs.length} transactions</p>
+            <p className="text-[11px] sm:text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              From {statsIncomeTxs.length} txns
+            </p>
           </motion.div>
 
+          {/* Expense Tonal Card */}
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-            whileHover={{ scale: 1.015, y: -2 }}
+            whileHover={{ scale: 1.01, y: -2 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => setDetailMode("expense")}
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
+            className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-4 sm:p-5 md:p-6 cursor-pointer hover:shadow-md transition-all"
           >
-            <div className="flex items-center justify-between mb-3 md:mb-4">
-              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
-                <TrendingDown className="w-5 h-5 text-red-600" />
+            <div className="flex items-center justify-between mb-2.5 md:mb-3">
+              <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-red-50 dark:bg-red-500/15 flex items-center justify-center">
+                <TrendingDown className="w-4 h-4 md:w-5 md:h-5 text-red-600 dark:text-red-400" />
               </div>
-              <span className="text-xs md:text-sm font-semibold text-slate-600">Expense ({statsMonthShort})</span>
+              <span className="text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-300 truncate ml-1">
+                Expense ({statsMonthShort})
+              </span>
             </div>
-            <p className="text-2xl md:text-3xl font-bold font-display tabular-nums text-red-600">-{currencySymbol}{statsExpense.toLocaleString('en-IN')}</p>
-            <p className="text-xs md:text-sm text-slate-500 mt-1.5">From {statsExpenseTxs.length} transactions</p>
+            <p className="text-lg sm:text-2xl md:text-3xl font-bold font-display tabular-nums text-red-600 dark:text-red-400 truncate">
+              −{currencySymbol}
+              {statsExpense.toLocaleString("en-IN")}
+            </p>
+            <p className="text-[11px] sm:text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              From {statsExpenseTxs.length} txns
+            </p>
           </motion.div>
         </div>
 
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="grid grid-cols-3 gap-3 md:gap-4 mb-8"
-        >
+        {/* Quick Actions (Income = Emerald, Expense = Crimson, Transfer = Ocean Teal) */}
+        <div className="grid grid-cols-3 gap-3 md:gap-4 mb-6 md:mb-8">
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setShowAddIncome(true)}
-            className="bg-white rounded-xl shadow-md p-3 md:p-4 flex flex-col md:flex-row items-center justify-center space-y-1 md:space-y-0 md:space-x-2 hover:shadow-lg transition-all"
+            className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-3.5 md:p-4 flex flex-col md:flex-row items-center justify-center gap-1.5 md:gap-2.5 hover:shadow-md transition-all"
           >
-            <ArrowUpCircle className="w-6 h-6 text-green-600" />
-            <span className="text-xs md:text-base font-semibold text-gray-700">Income</span>
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 flex items-center justify-center">
+              <ArrowUpCircle className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <span className="text-xs md:text-sm font-bold text-slate-800 dark:text-slate-100">
+              Income
+            </span>
           </motion.button>
 
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setShowAddExpense(true)}
-            className="bg-white rounded-xl shadow-md p-3 md:p-4 flex flex-col md:flex-row items-center justify-center space-y-1 md:space-y-0 md:space-x-2 hover:shadow-lg transition-all"
+            className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-3.5 md:p-4 flex flex-col md:flex-row items-center justify-center gap-1.5 md:gap-2.5 hover:shadow-md transition-all"
           >
-            <ArrowDownCircle className="w-6 h-6 text-red-600" />
-            <span className="text-xs md:text-base font-semibold text-gray-700">Expense</span>
+            <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-500/15 flex items-center justify-center">
+              <ArrowDownCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+            </div>
+            <span className="text-xs md:text-sm font-bold text-slate-800 dark:text-slate-100">
+              Expense
+            </span>
           </motion.button>
 
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setShowTransfer(true)}
-            className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-3 md:p-4 flex flex-col md:flex-row items-center justify-center space-y-1 md:space-y-0 md:space-x-2 hover:shadow-md transition-all"
+            className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-3.5 md:p-4 flex flex-col md:flex-row items-center justify-center gap-1.5 md:gap-2.5 hover:shadow-md transition-all"
           >
-            <RefreshCw className="w-6 h-6 text-sky-700" />
-            <span className="text-xs md:text-base font-semibold text-slate-700">Transfer</span>
+            <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/15 flex items-center justify-center">
+              <RefreshCw className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+            </div>
+            <span className="text-xs md:text-sm font-bold text-slate-800 dark:text-slate-100">
+              Transfer
+            </span>
           </motion.button>
-        </motion.div>
+        </div>
 
         {/* Charts */}
         {(transactions.length > 0 || pieData.length > 0) && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            {/* Monthly Chart (Current Month; click to compare previous & future months) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 mb-6 md:mb-8">
+            {/* Monthly Cash Flow Summary */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5 }}
               whileHover={{ y: -2 }}
               onClick={() => setShowMonthlySummaryModal(true)}
-              className="bg-white rounded-2xl shadow-lg p-6 cursor-pointer hover:shadow-xl transition-shadow"
+              className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-5 sm:p-6 cursor-pointer hover:shadow-md transition-all"
             >
               <div className="mb-4 flex items-start justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-gray-800">{currentMonthTitle} Summary</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+                    {currentMonthTitle} Summary
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Monthly cash flow · Click to view history
                   </p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-gray-400 shrink-0 mt-1" />
+                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0 mt-1" />
               </div>
               <MonthlySummaryChart
                 monthShort={currentMonthShort}
                 income={totalIncome}
                 expense={totalExpense}
                 currencySymbol={currencySymbol}
-                height={340}
+                height={300}
               />
             </motion.div>
 
-            {/* Category Spending (Current Month; click to browse previous months) */}
+            {/* Category Spending */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.6 }}
               whileHover={{ y: -2 }}
               onClick={() => setShowCategoryModal(true)}
-              className="bg-white rounded-2xl shadow-lg p-6 cursor-pointer hover:shadow-xl transition-shadow"
+              className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-5 sm:p-6 cursor-pointer hover:shadow-md transition-all"
             >
               <div className="mb-4 flex items-start justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-gray-800">Spending by Category</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+                    Spending by Category
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {currentMonthTitle} · Click to view history
                   </p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-gray-400 shrink-0 mt-1" />
+                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0 mt-1" />
               </div>
               {pieData.length === 0 ? (
-                <div className="h-[300px] flex flex-col items-center justify-center bg-gray-50 rounded-xl border border-gray-100 text-center px-4">
-                  <p className="text-sm font-semibold text-gray-600">
+                <div className="h-[280px] flex flex-col items-center justify-center bg-slate-50 dark:bg-[#1E2530] rounded-xl border border-slate-100 dark:border-[#272E3A] text-center px-4">
+                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                     No spending recorded in {currentMonthTitle}
                   </p>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-slate-400 mt-1">
                     Click to view previous months' spending
                   </p>
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
                       data={pieData}
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                      outerRadius={80}
-                      fill="#8884d8"
+                      label={({ name, percent }) =>
+                        `${name} (${(percent * 100).toFixed(0)}%)`
+                      }
+                      outerRadius={82}
                       dataKey="value"
                     >
-                      {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      {pieData.map((_, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={
+                            CATEGORY_CHART_COLORS[
+                              index % CATEGORY_CHART_COLORS.length
+                            ]
+                          }
+                        />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString('en-IN')}`} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#1E2530" : "#0F172A",
+                        border: isDark ? "1px solid #272E3A" : "none",
+                        borderRadius: "12px",
+                        color: "#F3F4F6",
+                        fontSize: "12px",
+                      }}
+                      formatter={(value) =>
+                        `${currencySymbol}${value.toLocaleString("en-IN")}`
+                      }
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -498,69 +514,69 @@ const Dashboard = () => {
         )}
 
         {/* Accounts Summary */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="bg-white rounded-2xl shadow-lg p-6"
-        >
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-bold text-gray-800">Your Accounts</h2>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+        <div className="bg-white dark:bg-[#161B22] rounded-2xl border border-slate-200/80 dark:border-[#272E3A] shadow-xs p-5 sm:p-6">
+          <div className="flex justify-between items-center mb-5 gap-3">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+              Your Accounts
+            </h2>
+            <button
               onClick={() => setShowAddAccount(true)}
-              className="bg-gradient-to-r from-blue-500 to-blue-500 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:shadow-lg transition-all"
+              className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center space-x-1.5 shadow-xs transition shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Add Account</span>
-            </motion.button>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
             <AnimatePresence>
-              {accounts.map((account, index) => (
-                <motion.div
-                  key={account.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ delay: index * 0.1 }}
-                  whileHover={{ y: -5 }}
-                  onClick={() => setSelectedDetailAccount(account)}
-                  className="border border-gray-200 rounded-xl p-4 hover:shadow-xl transition-all duration-300 cursor-pointer"
-                >
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <h3 className="font-bold text-lg text-gray-800">{account.name}</h3>
-                      <p className="text-sm text-gray-500 capitalize">{account.type}</p>
+              {accounts.map((account) => {
+                const AccIcon = getAccountIcon(account.type);
+                return (
+                  <motion.div
+                    key={account.id}
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    whileHover={{ y: -3 }}
+                    onClick={() => setSelectedDetailAccount(account)}
+                    className="bg-slate-50/70 dark:bg-[#1E2530] border border-slate-200/80 dark:border-[#272E3A] rounded-2xl p-4 hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-md transition-all cursor-pointer"
+                  >
+                    <div className="flex justify-between items-start mb-3 gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100 truncate">
+                          {account.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                          {account.type?.replace("_", " ")}
+                        </p>
+                      </div>
+                      <div className="w-10 h-10 bg-blue-50 dark:bg-blue-500/15 rounded-xl flex items-center justify-center shrink-0">
+                        <AccIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      </div>
                     </div>
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-blue-100 rounded-full flex items-center justify-center">
-                      <Wallet className="w-5 h-5 text-blue-600" />
-                    </div>
-                  </div>
-                  <p className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
-                    {currencySymbol}{account.balance?.toLocaleString('en-IN') || '0'}
-                  </p>
-                </motion.div>
-              ))}
+                    <p className="text-xl sm:text-2xl font-extrabold font-display tabular-nums text-blue-600 dark:text-blue-400 truncate">
+                      {currencySymbol}
+                      {account.balance?.toLocaleString("en-IN") || "0"}
+                    </p>
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           </div>
 
           {accounts.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-12"
-            >
-              <Wallet className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500">No accounts yet. Create your first account!</p>
-            </motion.div>
+            <div className="text-center py-12">
+              <Wallet className="w-14 h-14 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No accounts yet. Create your first account!
+              </p>
+            </div>
           )}
-        </motion.div>
+        </div>
       </div>
 
-      {/* Modals (lazy-loaded on open to minimize initial bundle size) */}
+      {/* Modals */}
       <Suspense fallback={null}>
         {showAddAccount && (
           <AddAccountModal
@@ -607,10 +623,10 @@ const Dashboard = () => {
             accounts={accounts}
             onClose={() => setShowTransfer(false)}
             onSave={handleAddTransaction}
+            onCompleted={fetchData}
           />
         )}
 
-        {/* Detail Modal */}
         <DashboardDetailModal
           isOpen={!!detailMode}
           onClose={() => setDetailMode(null)}
@@ -620,7 +636,6 @@ const Dashboard = () => {
           initialMonth={statsMonth}
         />
 
-        {/* Category Spending Month-Swipe Modal */}
         {showCategoryModal && (
           <CategorySpendingModal
             isOpen={showCategoryModal}
@@ -630,7 +645,6 @@ const Dashboard = () => {
           />
         )}
 
-        {/* Monthly Summary Month-Swipe Modal */}
         {showMonthlySummaryModal && (
           <MonthlySummaryModal
             isOpen={showMonthlySummaryModal}
@@ -640,7 +654,6 @@ const Dashboard = () => {
           />
         )}
 
-        {/* Account Detail Modal */}
         {selectedDetailAccount && (
           <AccountDetailModal
             key={selectedDetailAccount.id}

@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../widgets/anchored_dropdown_field.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -39,6 +40,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ThemeProvider>().consumePendingNewAccountDefaults();
       _determineStep();
     });
   }
@@ -126,6 +129,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (profile == null || profile.displayName.isEmpty) {
         setState(() => _step = 3);
       } else {
+        await context.read<ThemeProvider>().consumePendingNewAccountDefaults();
+        if (!mounted) return;
         Navigator.pushNamedAndRemoveUntil(context, '/auth', (_) => false);
       }
     } else {
@@ -157,6 +162,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     if (!mounted) return;
     if (ok) {
+      await context.read<ThemeProvider>().consumePendingNewAccountDefaults();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profile setup completed!'),

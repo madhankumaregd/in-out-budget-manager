@@ -78,51 +78,51 @@ const MonthlySummaryModal = ({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 flex flex-col"
+        className="bg-white dark:bg-[#161B22] rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-[#272E3A] flex flex-col"
       >
         <div className="w-full flex justify-center pb-2 cursor-grab">
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
+          <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full" />
         </div>
 
-        {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-gray-100">
+        <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-[#272E3A]">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 bg-blue-50 rounded-2xl flex items-center justify-center shrink-0">
-              <BarChart2 className="w-6 h-6 text-blue-600" />
+            <div className="w-11 h-11 bg-blue-50 dark:bg-blue-500/15 rounded-2xl flex items-center justify-center shrink-0">
+              <BarChart2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-800">Monthly Summary</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                Monthly Summary
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Compare monthly income and expenses
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition"
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 rounded-xl transition"
             title="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Month Navigator */}
-        <div className="flex items-center justify-between py-2.5 px-3 bg-gray-50 rounded-xl my-4 border border-gray-100">
+        <div className="flex items-center justify-between py-2.5 px-3 bg-slate-50 dark:bg-[#1E2530] rounded-xl my-4 border border-slate-200/80 dark:border-[#272E3A]">
           <button
             onClick={handlePrevMonth}
-            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            className="p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-slate-300 transition"
             title="Previous Month"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="flex flex-col items-center">
-            <span className="text-sm font-bold text-gray-800">
+            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {format(selectedMonth, "MMMM yyyy")}
             </span>
             {!isCurrentMonth && (
               <button
                 onClick={handleCurrentMonth}
-                className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-0.5"
+                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/15 px-2 py-0.5 rounded-md mt-0.5"
               >
                 Jump to Current Month
               </button>
@@ -130,57 +130,64 @@ const MonthlySummaryModal = ({
           </div>
           <button
             onClick={handleNextMonth}
-            className="p-1.5 hover:bg-gray-200/70 rounded-lg text-gray-600 transition"
+            className="p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-slate-300 transition"
             title="Next Month"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Summary Stat Pills */}
         <div className="grid grid-cols-3 gap-2.5 mb-4">
-          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
-            <div className="flex items-center gap-1 text-emerald-700 text-[11px] font-bold">
+          <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/25 rounded-xl p-3">
+            <div className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
               <TrendingUp className="w-3.5 h-3.5" />
               <span>Income</span>
             </div>
-            <p className="text-sm sm:text-base font-extrabold text-emerald-600 truncate mt-1">
+            <p className="text-sm sm:text-base font-extrabold font-display tabular-nums text-emerald-700 dark:text-emerald-400 truncate mt-1">
               +{currencySymbol}
               {income.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
             </p>
-            <p className="text-[10px] text-emerald-700/75">{incomeTxs.length} txns</p>
+            <p className="text-[10px] text-emerald-700/75 dark:text-emerald-300/70">
+              {incomeTxs.length} txns
+            </p>
           </div>
 
-          <div className="bg-red-50 border border-red-100 rounded-xl p-3">
-            <div className="flex items-center gap-1 text-red-700 text-[11px] font-bold">
+          <div className="bg-red-50 dark:bg-red-500/10 border border-red-200/70 dark:border-red-500/25 rounded-xl p-3">
+            <div className="flex items-center gap-1 text-red-700 dark:text-red-400 text-[11px] font-bold">
               <TrendingDown className="w-3.5 h-3.5" />
               <span>Expense</span>
             </div>
-            <p className="text-sm sm:text-base font-extrabold text-red-600 truncate mt-1">
-              -{currencySymbol}
+            <p className="text-sm sm:text-base font-extrabold font-display tabular-nums text-red-600 dark:text-red-400 truncate mt-1">
+              −{currencySymbol}
               {expense.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
             </p>
-            <p className="text-[10px] text-red-700/75">{expenseTxs.length} txns</p>
+            <p className="text-[10px] text-red-700/75 dark:text-red-300/70">
+              {expenseTxs.length} txns
+            </p>
           </div>
 
           <div
             className={`border rounded-xl p-3 ${
               netFlow >= 0
-                ? "bg-emerald-50 border-emerald-100"
-                : "bg-red-50 border-red-100"
+                ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/25"
+                : "bg-red-50 dark:bg-red-500/10 border-red-200/70 dark:border-red-500/25"
             }`}
           >
             <div
               className={`flex items-center gap-1 text-[11px] font-bold ${
-                netFlow >= 0 ? "text-emerald-700" : "text-red-700"
+                netFlow >= 0
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-red-700 dark:text-red-400"
               }`}
             >
               <PiggyBank className="w-3.5 h-3.5" />
               <span>Net Flow</span>
             </div>
             <p
-              className={`text-sm sm:text-base font-extrabold truncate mt-1 ${
-                netFlow >= 0 ? "text-emerald-600" : "text-red-600"
+              className={`text-sm sm:text-base font-extrabold font-display tabular-nums truncate mt-1 ${
+                netFlow >= 0
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-red-600 dark:text-red-400"
               }`}
             >
               {netFlow >= 0 ? "+" : "−"}
@@ -191,7 +198,9 @@ const MonthlySummaryModal = ({
             </p>
             <p
               className={`text-[10px] ${
-                netFlow >= 0 ? "text-emerald-700/75" : "text-red-700/75"
+                netFlow >= 0
+                  ? "text-emerald-700/75 dark:text-emerald-300/70"
+                  : "text-red-700/75 dark:text-red-300/70"
               }`}
             >
               {income > 0 ? `${savingsRate.toFixed(0)}% saved` : "—"}
@@ -199,20 +208,19 @@ const MonthlySummaryModal = ({
           </div>
         </div>
 
-        {/* Bar Chart */}
-        <div className="bg-gray-50 border border-gray-100 rounded-2xl p-4">
+        <div className="bg-slate-50 dark:bg-[#1E2530] border border-slate-200/70 dark:border-[#272E3A] rounded-2xl p-4">
           <div className="mb-2">
-            <h3 className="text-sm font-bold text-gray-800">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {format(selectedMonth, "MMMM yyyy")} Summary
             </h3>
-            <p className="text-xs text-gray-400">Monthly cash flow comparison</p>
+            <p className="text-xs text-slate-400">Monthly cash flow comparison</p>
           </div>
           <MonthlySummaryChart
             monthShort={format(selectedMonth, "MMM")}
             income={income}
             expense={expense}
             currencySymbol={currencySymbol}
-            height={300}
+            height={280}
           />
         </div>
       </div>

@@ -6,6 +6,9 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  /// True when the latest sign-up or first-time social sign-in created a new account.
+  bool lastSignInCreatedNewAccount = false;
+
   Stream<User?> get authStateChanges => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
 
@@ -13,6 +16,7 @@ class AuthService {
     String email,
     String password,
   ) async {
+    lastSignInCreatedNewAccount = false;
     final credential = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -72,6 +76,7 @@ class AuthService {
   }
 
   Future<UserCredential?> signInWithGoogle() async {
+    lastSignInCreatedNewAccount = false;
     UserCredential? userCredential;
 
     // Direct Native Google Play Services SDK (shows native on-device account picker without any browser redirect)
@@ -120,6 +125,7 @@ class AuthService {
               'role': isEmailAdmin ? 'admin' : 'user',
               'createdAt': Timestamp.now(),
             });
+            lastSignInCreatedNewAccount = true;
           } else if (isEmailAdmin && docSnap.data()?['role'] != 'admin') {
             await docRef.set({'role': 'admin'}, SetOptions(merge: true));
           }
@@ -139,6 +145,7 @@ class AuthService {
     required String password,
     String? displayName,
   }) async {
+    lastSignInCreatedNewAccount = false;
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -169,6 +176,7 @@ class AuthService {
           });
         });
 
+        lastSignInCreatedNewAccount = true;
         // Send email verification
         await user.sendEmailVerification();
       } catch (_) {

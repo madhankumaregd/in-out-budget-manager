@@ -273,6 +273,14 @@ class NotificationSheet extends StatelessWidget {
                         return Dismissible(
                           key: Key('notif_${notif.id}'),
                           direction: DismissDirection.endToStart,
+                          confirmDismiss: (_) => ConfirmDialog.show(
+                            context: context,
+                            title: 'Delete Notification?',
+                            message:
+                                'Remove "${notif.title}" from your notification history?',
+                            confirmLabel: 'Delete',
+                            isDestructive: true,
+                          ),
                           background: Container(
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 16),

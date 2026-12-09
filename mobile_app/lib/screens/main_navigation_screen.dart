@@ -63,6 +63,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      context.read<ThemeProvider>().consumePendingNewAccountDefaults();
       bool blocked = false;
       try {
         blocked = context.read<AppLockProvider>().shouldBlockScreen;
