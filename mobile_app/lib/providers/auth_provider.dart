@@ -47,18 +47,37 @@ class AuthProvider extends ChangeNotifier {
       _userProfile?.currencySymbol ??
       AppConstants.getCurrencySymbol(_userProfile?.currency ?? 'INR');
 
+  String _primaryAdmin = AppConstants.defaultPrimaryAdmin.toLowerCase();
+  String? _adminConfigUid;
+  int _adminConfigGeneration = 0;
+
   static bool isVerifiedAdminEmail({
     required String? email,
+    String? uid,
     required bool emailVerified,
+    String primaryAdmin = AppConstants.defaultPrimaryAdmin,
     required List<String> authorizedAdmins,
   }) {
     if (!emailVerified) return false;
     final cleanEmail = email?.toLowerCase().trim() ?? '';
-    if (cleanEmail.isEmpty) return false;
-    if (cleanEmail == AppConstants.defaultPrimaryAdmin.toLowerCase()) {
+    final cleanUid = uid?.toLowerCase().trim() ?? '';
+    if (cleanEmail.isEmpty && cleanUid.isEmpty) return false;
+    if (cleanEmail.isNotEmpty &&
+        cleanEmail == AppConstants.defaultPrimaryAdmin.toLowerCase()) {
       return true;
     }
-    return authorizedAdmins.any((e) => e.toLowerCase().trim() == cleanEmail);
+    final cleanPrimary = primaryAdmin.toLowerCase().trim();
+    if (cleanPrimary.isNotEmpty &&
+        ((cleanEmail.isNotEmpty && cleanEmail == cleanPrimary) ||
+            (cleanUid.isNotEmpty && cleanUid == cleanPrimary))) {
+      return true;
+    }
+    return authorizedAdmins.any((e) {
+      final cleanEntry = e.toLowerCase().trim();
+      if (cleanEntry.isEmpty) return false;
+      return (cleanEmail.isNotEmpty && cleanEntry == cleanEmail) ||
+          (cleanUid.isNotEmpty && cleanEntry == cleanUid);
+    });
   }
 
   bool get isUserAdmin {
@@ -66,7 +85,9 @@ class AuthProvider extends ChangeNotifier {
     if (user == null) return false;
     return isVerifiedAdminEmail(
       email: user.email,
+      uid: user.uid,
       emailVerified: user.emailVerified,
+      primaryAdmin: _primaryAdmin,
       authorizedAdmins: _authorizedAdmins,
     );
   }
@@ -90,33 +111,121 @@ class AuthProvider extends ChangeNotifier {
     _init();
   }
 
-  void _init() {
-    unawaited(_restoreSessionExpiredFlag());
+  void _applyAdminConfigData(Map<String, dynamic>? data) {
+    final rootDefault = AppConstants.defaultPrimaryAdmin.toLowerCase().trim();
+    var resolvedPrimary = rootDefault;
+    final emails = <String>{rootDefault};
 
-    // Real-time synchronization of authorized admins list
+    if (data != null) {
+      if (data['primaryAdmin'] is String) {
+        final p = (data['primaryAdmin'] as String).toLowerCase().trim();
+        if (p.isNotEmpty) {
+          resolvedPrimary = p;
+          emails.add(p);
+        }
+      }
+      if (data['adminEmails'] is List) {
+        for (final e in (data['adminEmails'] as List)) {
+          if (e is String && e.trim().isNotEmpty) {
+            emails.add(e.toLowerCase().trim());
+          }
+        }
+      }
+    }
+
+    final nextList = emails.toList()..sort();
+    final currentSorted = List<String>.from(_authorizedAdmins)..sort();
+    final changed = resolvedPrimary != _primaryAdmin ||
+        nextList.length != currentSorted.length ||
+        !List.generate(
+          nextList.length,
+          (i) => nextList[i] == currentSorted[i],
+        ).every((same) => same);
+
+    _primaryAdmin = resolvedPrimary;
+    _authorizedAdmins = nextList;
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  void _resetAdminConfig({bool notify = true}) {
+    _adminConfigGeneration++;
+    _adminConfigUid = null;
+    _adminConfigSub?.cancel();
+    _adminConfigSub = null;
+    final rootDefault = AppConstants.defaultPrimaryAdmin.toLowerCase().trim();
+    final changed = _primaryAdmin != rootDefault ||
+        _authorizedAdmins.length != 1 ||
+        _authorizedAdmins.first != rootDefault;
+    _primaryAdmin = rootDefault;
+    _authorizedAdmins = [rootDefault];
+    if (notify && changed) {
+      notifyListeners();
+    }
+  }
+
+  void _attachAdminConfigStream(User user) {
+    if (_adminConfigUid == user.uid && _adminConfigSub != null) {
+      return;
+    }
+    _resetAdminConfig(notify: false);
+    _adminConfigUid = user.uid;
+    final generation = _adminConfigGeneration;
+
+    // Force an authoritative server check so stale offline persistence never
+    // preserves admin privileges after revocation.
+    unawaited(refreshAdminConfig(expectedUid: user.uid, generation: generation));
+
     _adminConfigSub = _firestore
         .collection('adminConfig')
         .doc('settings')
-        .snapshots()
-        .listen((snap) {
-      if (snap.exists && snap.data() != null) {
-        final data = snap.data()!;
-        final emails = <String>{};
-        if (data['primaryAdmin'] is String) {
-          final p = (data['primaryAdmin'] as String).toLowerCase().trim();
-          if (p.isNotEmpty) emails.add(p);
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+      (snap) {
+        if (_currentUser?.uid != user.uid ||
+            _adminConfigGeneration != generation) {
+          return;
         }
-        if (data['adminEmails'] is List) {
-          for (final e in (data['adminEmails'] as List)) {
-            if (e is String && e.trim().isNotEmpty) {
-              emails.add(e.toLowerCase().trim());
-            }
-          }
+        // Ignore stale local cache emissions; only trust server-confirmed state
+        // so revoked admins never see cached elevated access.
+        if (snap.metadata.isFromCache) return;
+        _applyAdminConfigData(snap.exists ? snap.data() : null);
+      },
+      onError: (_) {
+        if (_currentUser?.uid != user.uid ||
+            _adminConfigGeneration != generation) {
+          return;
         }
-        _authorizedAdmins = emails.toList();
-        notifyListeners();
+        _applyAdminConfigData(null);
+      },
+    );
+  }
+
+  Future<void> refreshAdminConfig({
+    String? expectedUid,
+    int? generation,
+  }) async {
+    final uid = expectedUid ?? _currentUser?.uid;
+    if (uid == null) return;
+    final expectedGen = generation ?? _adminConfigGeneration;
+    try {
+      final serverSnap = await _firestore
+          .collection('adminConfig')
+          .doc('settings')
+          .get(const GetOptions(source: Source.server));
+      if (_currentUser?.uid != uid || _adminConfigGeneration != expectedGen) {
+        return;
       }
-    }, onError: (_) {});
+      _applyAdminConfigData(serverSnap.exists ? serverSnap.data() : null);
+    } catch (_) {
+      // Offline: keep fail-closed defaults for non-root users; live snapshot
+      // listener will update as soon as connectivity resumes.
+    }
+  }
+
+  void _init() {
+    unawaited(_restoreSessionExpiredFlag());
 
     _authSub = _authService.authStateChanges.listen((user) async {
       _currentUser = user;
@@ -130,11 +239,13 @@ class AuthProvider extends ChangeNotifier {
         if (expired || _currentUser?.uid != user.uid) {
           return;
         }
+        _attachAdminConfigStream(user);
         _attachProfileStream(user);
         _startInactivityMonitor();
       } else {
         _inactivityTimer?.cancel();
         _inactivityTimer = null;
+        _resetAdminConfig(notify: false);
         _userProfile = null;
         _isBootstrapping = false;
         _isLoading = false;
@@ -242,6 +353,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _attachProfileStream(User user) {
+    _attachAdminConfigStream(user);
     _profileSub?.cancel();
     _profileSub = _firestoreService.getUserProfileStream(user.uid).listen(
       (profile) async {
@@ -293,6 +405,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _safeForceSignOut() async {
+    _resetAdminConfig(notify: false);
     await _profileSub?.cancel();
     _profileSub = null;
     try {

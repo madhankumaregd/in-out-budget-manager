@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  getDocFromServer,
   setDoc,
   addDoc,
   updateDoc,
@@ -30,12 +31,23 @@ export const DEFAULT_PRIMARY_ADMIN = "egdmadhankumar@gmail.com";
 export const getAdminAuthList = async () => {
   try {
     const ref = doc(db, ADMIN_COLLECTION, ADMIN_DOC_ID);
-    const snap = await getDoc(ref);
+    let snap;
+    try {
+      snap = await getDocFromServer(ref);
+    } catch (serverErr) {
+      if (serverErr?.code === "unavailable") {
+        snap = await getDoc(ref);
+      } else {
+        throw serverErr;
+      }
+    }
     if (snap.exists()) {
       const data = snap.data();
       const primaryAdmin = (data?.primaryAdmin || DEFAULT_PRIMARY_ADMIN).toLowerCase().trim();
       let adminEmails = Array.isArray(data?.adminEmails)
-        ? data.adminEmails.map((e) => e.toLowerCase().trim())
+        ? data.adminEmails
+            .map((e) => (typeof e === "string" ? e.toLowerCase().trim() : ""))
+            .filter(Boolean)
         : [primaryAdmin];
       if (!adminEmails.includes(primaryAdmin)) {
         adminEmails.push(primaryAdmin);
@@ -85,7 +97,9 @@ export const isAuthorizedAdmin = async (emailOrUid) => {
  */
 export const addAdminUser = async (newEmailOrUid) => {
   if (!newEmailOrUid) throw new Error("Please provide a valid Email or User ID");
-  const clean = newEmailOrUid.toLowerCase().trim();
+  const trimmed = newEmailOrUid.trim();
+  const clean = trimmed.toLowerCase();
+  if (!clean) throw new Error("Please provide a valid Email or User ID");
   const ref = doc(db, ADMIN_COLLECTION, ADMIN_DOC_ID);
   const { primaryAdmin, adminEmails } = await getAdminAuthList();
 
@@ -104,12 +118,18 @@ export const addAdminUser = async (newEmailOrUid) => {
     const usersRef = collection(db, "users");
     const q = query(usersRef, where("email", "==", clean));
     const snap = await getDocs(q);
-    snap.forEach(async (uDoc) => {
-      await setDoc(uDoc.ref, { role: "admin" }, { merge: true });
-    });
-    const directDoc = await getDoc(doc(db, "users", clean));
+    await Promise.all(
+      snap.docs.map((uDoc) => setDoc(uDoc.ref, { role: "admin" }, { merge: true }))
+    );
+    const directDoc = await getDoc(doc(db, "users", trimmed));
     if (directDoc.exists()) {
       await setDoc(directDoc.ref, { role: "admin" }, { merge: true });
+    }
+    if (clean !== trimmed) {
+      const lowerDoc = await getDoc(doc(db, "users", clean));
+      if (lowerDoc.exists()) {
+        await setDoc(lowerDoc.ref, { role: "admin" }, { merge: true });
+      }
     }
   } catch {
     // Ignore non-fatal role sync failure
@@ -124,7 +144,9 @@ export const addAdminUser = async (newEmailOrUid) => {
  */
 export const removeAdminUser = async (emailOrUidToRemove) => {
   if (!emailOrUidToRemove) return;
-  const clean = emailOrUidToRemove.toLowerCase().trim();
+  const trimmed = emailOrUidToRemove.trim();
+  const clean = trimmed.toLowerCase();
+  if (!clean) return;
   const { primaryAdmin, adminEmails } = await getAdminAuthList();
 
   if (clean === primaryAdmin.toLowerCase() || clean === DEFAULT_PRIMARY_ADMIN.toLowerCase()) {
@@ -133,7 +155,7 @@ export const removeAdminUser = async (emailOrUidToRemove) => {
     );
   }
 
-  const updatedList = adminEmails.filter((e) => e !== clean);
+  const updatedList = adminEmails.filter((e) => e.toLowerCase().trim() !== clean);
   const ref = doc(db, ADMIN_COLLECTION, ADMIN_DOC_ID);
   await setDoc(ref, {
     adminEmails: updatedList,
@@ -145,9 +167,19 @@ export const removeAdminUser = async (emailOrUidToRemove) => {
     const usersRef = collection(db, "users");
     const q = query(usersRef, where("email", "==", clean));
     const snap = await getDocs(q);
-    snap.forEach(async (uDoc) => {
-      await setDoc(uDoc.ref, { role: "user" }, { merge: true });
-    });
+    await Promise.all(
+      snap.docs.map((uDoc) => setDoc(uDoc.ref, { role: "user" }, { merge: true }))
+    );
+    const directDoc = await getDoc(doc(db, "users", trimmed));
+    if (directDoc.exists()) {
+      await setDoc(directDoc.ref, { role: "user" }, { merge: true });
+    }
+    if (clean !== trimmed) {
+      const lowerDoc = await getDoc(doc(db, "users", clean));
+      if (lowerDoc.exists()) {
+        await setDoc(lowerDoc.ref, { role: "user" }, { merge: true });
+      }
+    }
   } catch {
     // Ignore non-fatal role sync failure
   }

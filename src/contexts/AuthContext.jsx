@@ -1,5 +1,10 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import {
+  DEFAULT_PRIMARY_ADMIN,
+  isVerifiedAdminAccount,
+  normalizeAdminConfig,
+} from "../utils/adminAuth";
+import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
@@ -37,25 +42,58 @@ export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [authorizedAdmins, setAuthorizedAdmins] = useState(["egdmadhankumar@gmail.com"]);
+  const [adminConfigState, setAdminConfigState] = useState({
+    uid: null,
+    primaryAdmin: DEFAULT_PRIMARY_ADMIN,
+    adminEmails: [DEFAULT_PRIMARY_ADMIN],
+  });
 
-  // Real-time synchronization of authorized admins list
+  const activeAdminConfig =
+    currentUser?.uid && adminConfigState.uid === currentUser.uid
+      ? adminConfigState
+      : {
+          primaryAdmin: DEFAULT_PRIMARY_ADMIN,
+          adminEmails: [DEFAULT_PRIMARY_ADMIN],
+        };
+  const authorizedAdmins = activeAdminConfig.adminEmails;
+
+  // Real-time synchronization of authorized admins list (authenticated sessions only)
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, "adminConfig", "settings"), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        const primary = (data.primaryAdmin || "egdmadhankumar@gmail.com").toLowerCase().trim();
-        const list = Array.isArray(data.adminEmails)
-          ? data.adminEmails
-              .map((e) => (typeof e === "string" ? e.toLowerCase().trim() : ""))
-              .filter(Boolean)
-          : [primary];
-        if (primary && !list.includes(primary)) list.push(primary);
-        setAuthorizedAdmins(list);
+    const uid = currentUser?.uid;
+    if (!uid) return undefined;
+
+    let isSubscribed = true;
+    const unsub = onSnapshot(
+      doc(db, "adminConfig", "settings"),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (!isSubscribed) return;
+        // Ignore stale local IndexedDB cache emissions so revoked admins never retain stale privileges.
+        if (snap.metadata?.fromCache) return;
+
+        const nextConfig = snap.exists()
+          ? normalizeAdminConfig(snap.data())
+          : normalizeAdminConfig(null);
+        setAdminConfigState({
+          uid,
+          primaryAdmin: nextConfig.primaryAdmin,
+          adminEmails: nextConfig.adminEmails,
+        });
+      },
+      () => {
+        if (!isSubscribed) return;
+        setAdminConfigState({
+          uid,
+          primaryAdmin: DEFAULT_PRIMARY_ADMIN,
+          adminEmails: [DEFAULT_PRIMARY_ADMIN],
+        });
       }
-    }, () => {});
-    return unsub;
-  }, []);
+    );
+    return () => {
+      isSubscribed = false;
+      unsub();
+    };
+  }, [currentUser?.uid]);
 
   const signup = async (email, password, displayName = "") => {
     // ── Device Registration Throttle ──
@@ -227,12 +265,13 @@ export const AuthProvider = ({ children }) => {
 
   const currencySymbol = getCurrencySymbol(userProfile?.currency);
 
-  const cleanEmail = (currentUser?.email || "").toLowerCase().trim();
-  const isAdmin =
-    Boolean(currentUser?.emailVerified) &&
-    Boolean(cleanEmail) &&
-    (cleanEmail === "egdmadhankumar@gmail.com" ||
-      authorizedAdmins.includes(cleanEmail));
+  const isAdmin = isVerifiedAdminAccount({
+    email: currentUser?.email,
+    uid: currentUser?.uid,
+    emailVerified: Boolean(currentUser?.emailVerified),
+    primaryAdmin: activeAdminConfig.primaryAdmin,
+    authorizedAdmins,
+  });
 
   const value = {
     currentUser,

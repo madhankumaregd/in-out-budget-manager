@@ -15,45 +15,73 @@ class AdminService {
   static const String adminDocId = 'settings';
 
   // ─── ADMIN AUTH & ROLES ───
+  Map<String, dynamic> _parseAdminAuthDoc(Map<String, dynamic>? data) {
+    final rootDefault = AppConstants.defaultPrimaryAdmin.toLowerCase().trim();
+    if (data == null) {
+      return {
+        'primaryAdmin': rootDefault,
+        'adminEmails': [rootDefault],
+      };
+    }
+    final primaryRaw = (data['primaryAdmin'] as String? ?? rootDefault)
+        .toLowerCase()
+        .trim();
+    final primary = primaryRaw.isEmpty ? rootDefault : primaryRaw;
+    final emails = <String>{primary};
+    if (data['adminEmails'] is List) {
+      for (final e in (data['adminEmails'] as List)) {
+        final clean = e.toString().toLowerCase().trim();
+        if (clean.isNotEmpty) emails.add(clean);
+      }
+    }
+    return {'primaryAdmin': primary, 'adminEmails': emails.toList()};
+  }
+
   Future<Map<String, dynamic>> getAdminAuthList() async {
     try {
-      final doc = await _firestore.collection(adminCollection).doc(adminDocId).get();
-      if (doc.exists) {
-        final data = doc.data() ?? {};
-        final primary = (data['primaryAdmin'] as String? ?? AppConstants.defaultPrimaryAdmin)
-            .toLowerCase()
-            .trim();
-        List<String> emails = [primary];
-        if (data['adminEmails'] is List) {
-          emails = (data['adminEmails'] as List)
-              .map((e) => e.toString().toLowerCase().trim())
-              .toList();
+      final docRef = _firestore.collection(adminCollection).doc(adminDocId);
+      DocumentSnapshot<Map<String, dynamic>> doc;
+      try {
+        doc = await docRef.get(const GetOptions(source: Source.server));
+      } on FirebaseException catch (e) {
+        if (e.code == 'unavailable') {
+          doc = await docRef.get();
+        } else {
+          rethrow;
         }
-        if (!emails.contains(primary)) emails.add(primary);
-        return {'primaryAdmin': primary, 'adminEmails': emails};
+      }
+      if (doc.exists) {
+        return _parseAdminAuthDoc(doc.data());
       }
     } catch (e) {
       // Fallback
     }
-    return {
-      'primaryAdmin': AppConstants.defaultPrimaryAdmin.toLowerCase(),
-      'adminEmails': [AppConstants.defaultPrimaryAdmin.toLowerCase()],
-    };
+    return _parseAdminAuthDoc(null);
+  }
+
+  Stream<Map<String, dynamic>> watchAdminAuthList() {
+    return _firestore
+        .collection(adminCollection)
+        .doc(adminDocId)
+        .snapshots(includeMetadataChanges: true)
+        .where((snap) => !snap.metadata.isFromCache)
+        .map((snap) => _parseAdminAuthDoc(snap.exists ? snap.data() : null));
   }
 
   Future<bool> isAuthorizedAdmin(String emailOrUid) async {
-    if (emailOrUid.isEmpty) return false;
     final clean = emailOrUid.toLowerCase().trim();
+    if (clean.isEmpty) return false;
+    if (clean == AppConstants.defaultPrimaryAdmin.toLowerCase()) return true;
     final authList = await getAdminAuthList();
     final primary = authList['primaryAdmin'] as String;
     final emails = authList['adminEmails'] as List<String>;
-    return clean == primary ||
-        clean == AppConstants.defaultPrimaryAdmin.toLowerCase() ||
-        emails.contains(clean);
+    return clean == primary || emails.contains(clean);
   }
 
   Future<void> addAdmin(String newEmailOrUid) async {
-    final clean = newEmailOrUid.toLowerCase().trim();
+    final trimmed = newEmailOrUid.trim();
+    final clean = trimmed.toLowerCase();
+    if (clean.isEmpty) throw Exception('Please provide a valid Email or User ID');
     final authList = await getAdminAuthList();
     final emails = List<String>.from(authList['adminEmails'] as List);
     if (emails.contains(clean)) throw Exception('User is already an administrator');
@@ -73,21 +101,30 @@ class AdminService {
       for (final doc in userSnap.docs) {
         await doc.reference.set({'role': 'admin'}, SetOptions(merge: true));
       }
-      final directDoc = await _firestore.collection('users').doc(clean).get();
+      final directDoc = await _firestore.collection('users').doc(trimmed).get();
       if (directDoc.exists) {
         await directDoc.reference.set({'role': 'admin'}, SetOptions(merge: true));
+      }
+      if (clean != trimmed) {
+        final lowerDoc = await _firestore.collection('users').doc(clean).get();
+        if (lowerDoc.exists) {
+          await lowerDoc.reference.set({'role': 'admin'}, SetOptions(merge: true));
+        }
       }
     } catch (_) {}
   }
 
   Future<void> removeAdmin(String emailOrUid) async {
-    final clean = emailOrUid.toLowerCase().trim();
+    final trimmed = emailOrUid.trim();
+    final clean = trimmed.toLowerCase();
+    if (clean.isEmpty) return;
     final authList = await getAdminAuthList();
     final primary = authList['primaryAdmin'] as String;
     if (clean == primary.toLowerCase() || clean == AppConstants.defaultPrimaryAdmin.toLowerCase()) {
       throw Exception('Cannot remove primary administrator ($primary).');
     }
-    final emails = List<String>.from(authList['adminEmails'] as List)..remove(clean);
+    final emails = List<String>.from(authList['adminEmails'] as List)
+      ..removeWhere((e) => e.toLowerCase().trim() == clean);
     await _firestore.collection(adminCollection).doc(adminDocId).set({
       'adminEmails': emails,
       'updatedAt': Timestamp.now(),
@@ -101,6 +138,16 @@ class AdminService {
           .get();
       for (final doc in userSnap.docs) {
         await doc.reference.set({'role': 'user'}, SetOptions(merge: true));
+      }
+      final directDoc = await _firestore.collection('users').doc(trimmed).get();
+      if (directDoc.exists) {
+        await directDoc.reference.set({'role': 'user'}, SetOptions(merge: true));
+      }
+      if (clean != trimmed) {
+        final lowerDoc = await _firestore.collection('users').doc(clean).get();
+        if (lowerDoc.exists) {
+          await lowerDoc.reference.set({'role': 'user'}, SetOptions(merge: true));
+        }
       }
     } catch (_) {}
   }
@@ -367,7 +414,16 @@ class AdminService {
     final user = _auth.currentUser;
     if (user == null || user.email == null || !user.emailVerified) return false;
     await user.getIdToken(true);
-    return await isAuthorizedAdmin(user.email!.toLowerCase().trim());
+    final email = user.email!.toLowerCase().trim();
+    if (email == AppConstants.defaultPrimaryAdmin.toLowerCase()) return true;
+    final authList = await getAdminAuthList();
+    final primary = authList['primaryAdmin'] as String;
+    final emails = authList['adminEmails'] as List<String>;
+    final cleanUid = user.uid.toLowerCase().trim();
+    return email == primary ||
+        emails.contains(email) ||
+        emails.contains(cleanUid) ||
+        cleanUid == primary;
   }
 
   Future<bool> verifyAdminCredentials({

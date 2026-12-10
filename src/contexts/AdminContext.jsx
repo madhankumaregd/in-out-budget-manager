@@ -6,7 +6,8 @@ import {
   GoogleAuthProvider,
   signOut,
 } from "firebase/auth";
-import { auth } from "../firebase/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../firebase/firebase";
 import {
   getAdminAuthList,
   addAdminUser,
@@ -14,6 +15,7 @@ import {
   transferAdminOwnership,
   DEFAULT_PRIMARY_ADMIN,
 } from "../firebase/adminService";
+import { isVerifiedAdminAccount, normalizeAdminConfig } from "../utils/adminAuth";
 
 const AdminContext = createContext();
 
@@ -65,9 +67,13 @@ export const AdminProvider = ({ children }) => {
           const fbEmail = user.email.toLowerCase().trim();
           const isStillAdmin =
             normalized === fbEmail &&
-            (normalized === authList.primaryAdmin.toLowerCase() ||
-              authList.adminEmails.map((e) => e.toLowerCase()).includes(normalized) ||
-              normalized === DEFAULT_PRIMARY_ADMIN.toLowerCase());
+            isVerifiedAdminAccount({
+              email: user.email,
+              uid: user.uid,
+              emailVerified: user.emailVerified,
+              primaryAdmin: authList.primaryAdmin,
+              authorizedAdmins: authList.adminEmails,
+            });
 
           if (Date.now() - timestamp < SESSION_DURATION && isStillAdmin) {
             setIsAuthenticated(true);
@@ -86,6 +92,44 @@ export const AdminProvider = ({ children }) => {
     });
     return unsubscribe;
   }, []);
+
+  // Real-time revocation watcher while inside Admin Portal
+  useEffect(() => {
+    const uid = firebaseUser?.uid;
+    if (!uid) return undefined;
+
+    let active = true;
+    const unsub = onSnapshot(
+      doc(db, "adminConfig", "settings"),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (!active || snap.metadata?.fromCache) return;
+        const normalized = snap.exists()
+          ? normalizeAdminConfig(snap.data())
+          : normalizeAdminConfig(null);
+        setPrimaryAdmin(normalized.primaryAdmin);
+        setAdminEmails(normalized.adminEmails);
+
+        const stillAuthorized = isVerifiedAdminAccount({
+          email: firebaseUser.email,
+          uid: firebaseUser.uid,
+          emailVerified: Boolean(firebaseUser.emailVerified),
+          primaryAdmin: normalized.primaryAdmin,
+          authorizedAdmins: normalized.adminEmails,
+        });
+        if (!stillAuthorized) {
+          localStorage.removeItem(SESSION_KEY);
+          setIsAuthenticated(false);
+          setAdminEmail("");
+        }
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [firebaseUser?.uid, firebaseUser?.email, firebaseUser?.emailVerified]);
 
   /**
    * Admin login: verifies real Firebase Auth credentials and confirms email is
@@ -144,11 +188,13 @@ export const AdminProvider = ({ children }) => {
       const googleEmail = (res.user.email || "").toLowerCase().trim();
 
       const authList = await loadAdmins();
-      const isAuth =
-        res.user.emailVerified &&
-        (googleEmail === authList.primaryAdmin.toLowerCase() ||
-          authList.adminEmails.map((e) => e.toLowerCase()).includes(googleEmail) ||
-          googleEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase());
+      const isAuth = isVerifiedAdminAccount({
+        email: res.user.email,
+        uid: res.user.uid,
+        emailVerified: Boolean(res.user.emailVerified),
+        primaryAdmin: authList.primaryAdmin,
+        authorizedAdmins: authList.adminEmails,
+      });
 
       if (!isAuth) {
         await signOut(auth);
@@ -179,10 +225,13 @@ export const AdminProvider = ({ children }) => {
 
     const currentEmail = firebaseUser.email.toLowerCase().trim();
     const authList = await loadAdmins();
-    const isAuth =
-      currentEmail === authList.primaryAdmin.toLowerCase() ||
-      authList.adminEmails.map((e) => e.toLowerCase()).includes(currentEmail) ||
-      currentEmail === DEFAULT_PRIMARY_ADMIN.toLowerCase();
+    const isAuth = isVerifiedAdminAccount({
+      email: firebaseUser.email,
+      uid: firebaseUser.uid,
+      emailVerified: Boolean(firebaseUser.emailVerified),
+      primaryAdmin: authList.primaryAdmin,
+      authorizedAdmins: authList.adminEmails,
+    });
 
     if (!isAuth) {
       throw new Error(

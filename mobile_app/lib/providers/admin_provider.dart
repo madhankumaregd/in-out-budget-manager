@@ -28,6 +28,7 @@ class AdminProvider extends ChangeNotifier {
   StreamSubscription<List<UserProfileModel>>? _usersSub;
   StreamSubscription<List<TrashItemModel>>? _trashSub;
   StreamSubscription<List<ApiKeyModel>>? _apiKeysSub;
+  StreamSubscription<Map<String, dynamic>>? _adminConfigSub;
 
   bool get isAuthenticated => _isAuthenticated;
   bool get isAdminAuthenticated => _isAuthenticated;
@@ -137,6 +138,29 @@ class AdminProvider extends ChangeNotifier {
     _usersSub?.cancel();
     _trashSub?.cancel();
     _apiKeysSub?.cancel();
+    _adminConfigSub?.cancel();
+
+    _adminConfigSub = _adminService.watchAdminAuthList().listen((authList) {
+      final nextPrimary =
+          (authList['primaryAdmin'] as String? ?? AppConstants.defaultPrimaryAdmin)
+              .toLowerCase()
+              .trim();
+      final nextEmails = List<String>.from(authList['adminEmails'] as List? ?? []);
+      _primaryAdmin = nextPrimary;
+      _adminEmails = nextEmails;
+
+      final activeEmail = _adminEmail.toLowerCase().trim();
+      final stillAuthorized = activeEmail.isNotEmpty &&
+          (activeEmail == AppConstants.defaultPrimaryAdmin.toLowerCase() ||
+              activeEmail == nextPrimary ||
+              nextEmails.any((e) => e.toLowerCase().trim() == activeEmail));
+      if (!stillAuthorized) {
+        _authError = 'Administrator access has been revoked.';
+        adminLogout();
+        return;
+      }
+      notifyListeners();
+    });
 
     _usersSub = _adminService.getAllUsersStream().listen((u) {
       _users = u;
@@ -415,6 +439,7 @@ class AdminProvider extends ChangeNotifier {
     _usersSub?.cancel();
     _trashSub?.cancel();
     _apiKeysSub?.cancel();
+    _adminConfigSub?.cancel();
     notifyListeners();
   }
 
@@ -425,6 +450,7 @@ class AdminProvider extends ChangeNotifier {
     _usersSub?.cancel();
     _trashSub?.cancel();
     _apiKeysSub?.cancel();
+    _adminConfigSub?.cancel();
     super.dispose();
   }
 }

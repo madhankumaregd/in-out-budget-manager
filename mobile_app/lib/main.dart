@@ -323,6 +323,7 @@ class _AppSecurityShellState extends State<_AppSecurityShell>
     final expired = await auth.checkInactivityAndExpireIfNeeded();
     if (!expired && mounted) {
       auth.touchUserActivity(force: true);
+      unawaited(auth.refreshAdminConfig());
     }
     if (mounted) {
       await appLock.onAppResumed();
@@ -372,8 +373,17 @@ class AdminAuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final admin = context.watch<AdminProvider>();
     if (admin.isAdminAuthenticated) {
+      if (auth.currentUser != null && !auth.isUserAdmin) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (admin.isAdminAuthenticated) {
+            admin.adminLogout();
+          }
+        });
+        return const AdminLoginScreen();
+      }
       return const AdminLayoutScreen();
     }
     return const AdminLoginScreen();
