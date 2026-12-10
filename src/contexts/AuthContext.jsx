@@ -46,9 +46,11 @@ export const AuthProvider = ({ children }) => {
         const data = snap.data();
         const primary = (data.primaryAdmin || "egdmadhankumar@gmail.com").toLowerCase().trim();
         const list = Array.isArray(data.adminEmails)
-          ? data.adminEmails.map((e) => e.toLowerCase().trim())
+          ? data.adminEmails
+              .map((e) => (typeof e === "string" ? e.toLowerCase().trim() : ""))
+              .filter(Boolean)
           : [primary];
-        if (!list.includes(primary)) list.push(primary);
+        if (primary && !list.includes(primary)) list.push(primary);
         setAuthorizedAdmins(list);
       }
     }, () => {});
@@ -225,11 +227,12 @@ export const AuthProvider = ({ children }) => {
 
   const currencySymbol = getCurrencySymbol(userProfile?.currency);
 
-  const cleanEmail = (currentUser?.email || userProfile?.email || "").toLowerCase().trim();
+  const cleanEmail = (currentUser?.email || "").toLowerCase().trim();
   const isAdmin =
-    cleanEmail === "egdmadhankumar@gmail.com" ||
-    userProfile?.role === "admin" ||
-    authorizedAdmins.includes(cleanEmail);
+    Boolean(currentUser?.emailVerified) &&
+    Boolean(cleanEmail) &&
+    (cleanEmail === "egdmadhankumar@gmail.com" ||
+      authorizedAdmins.includes(cleanEmail));
 
   const value = {
     currentUser,

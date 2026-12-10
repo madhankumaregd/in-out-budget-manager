@@ -47,13 +47,28 @@ class AuthProvider extends ChangeNotifier {
       _userProfile?.currencySymbol ??
       AppConstants.getCurrencySymbol(_userProfile?.currency ?? 'INR');
 
+  static bool isVerifiedAdminEmail({
+    required String? email,
+    required bool emailVerified,
+    required List<String> authorizedAdmins,
+  }) {
+    if (!emailVerified) return false;
+    final cleanEmail = email?.toLowerCase().trim() ?? '';
+    if (cleanEmail.isEmpty) return false;
+    if (cleanEmail == AppConstants.defaultPrimaryAdmin.toLowerCase()) {
+      return true;
+    }
+    return authorizedAdmins.any((e) => e.toLowerCase().trim() == cleanEmail);
+  }
+
   bool get isUserAdmin {
-    if (_currentUser == null) return false;
-    final email = _currentUser?.email?.toLowerCase().trim();
-    if (email == null || email.isEmpty) return false;
-    return email == AppConstants.defaultPrimaryAdmin.toLowerCase() ||
-        _userProfile?.role == 'admin' ||
-        _authorizedAdmins.contains(email);
+    final user = _currentUser;
+    if (user == null) return false;
+    return isVerifiedAdminEmail(
+      email: user.email,
+      emailVerified: user.emailVerified,
+      authorizedAdmins: _authorizedAdmins,
+    );
   }
 
   bool _isProfileDisabled(UserProfileModel? profile) =>

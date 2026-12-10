@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   History,
   Wallet,
-  User,
   Shield,
 } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
@@ -35,16 +34,16 @@ const Navigation = () => {
 
   return (
     <>
-      {/* ─── Sticky Top Bar (Desktop full nav + Mobile clean header matching Mobile App) ─── */}
+      {/* ─── Sticky Top Bar: Left = Brand + Admin Portal (Admin-only), Right = ONLY Notifications ─── */}
       <nav className="bg-white/95 dark:bg-[#131820]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-[#272E3A] sticky top-0 z-40 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-14 md:h-16">
-            <div className="flex items-center space-x-8">
+          <div className="flex justify-between items-center h-14 md:h-16 gap-3">
+            <div className="flex items-center gap-3 md:gap-6 min-w-0">
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                className="flex items-center space-x-2.5 cursor-pointer"
+                className="flex items-center space-x-2.5 cursor-pointer shrink-0"
                 onClick={() => navigate("/dashboard")}
               >
                 <div className="w-8 h-8 md:w-9 md:h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-xs">
@@ -61,6 +60,19 @@ const Navigation = () => {
                   </p>
                 </div>
               </motion.button>
+
+              {isAdmin && (
+                <Link to="/in-out-manager" className="shrink-0">
+                  <div
+                    className="flex items-center space-x-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-xs sm:text-sm font-semibold transition"
+                    title="Open Administrator Portal"
+                  >
+                    <Shield className="w-4 h-4 shrink-0" />
+                    <span className="sm:hidden">Admin</span>
+                    <span className="hidden sm:inline">Admin Portal</span>
+                  </div>
+                </Link>
+              )}
 
               {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-1.5">
@@ -83,44 +95,12 @@ const Navigation = () => {
                     </button>
                   );
                 })}
-
-                {isAdmin && (
-                  <Link to="/in-out-manager">
-                    <div
-                      className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 text-sm font-semibold transition"
-                      title="Open Administrator Portal"
-                    >
-                      <Shield className="w-4 h-4" />
-                      <span>Admin Portal</span>
-                    </div>
-                  </Link>
-                )}
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 md:space-x-3">
-              {isAdmin && (
-                <Link
-                  to="/in-out-manager"
-                  className="md:hidden p-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30"
-                  title="Admin Portal"
-                >
-                  <Shield className="w-4 h-4" />
-                </Link>
-              )}
-
+            {/* Rightmost corner: ONLY Notification bell */}
+            <div className="flex items-center shrink-0">
               <NotificationDropdown />
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => navigate("/accounts")}
-                title="Accounts & Profile"
-                className="w-9 h-9 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center shadow-xs cursor-pointer transition-colors"
-              >
-                <User className="w-4 h-4 text-white" />
-              </motion.button>
             </div>
           </div>
         </div>

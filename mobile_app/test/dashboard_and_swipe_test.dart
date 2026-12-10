@@ -14,6 +14,7 @@ import 'package:mobile_app/providers/auth_provider.dart';
 import 'package:mobile_app/providers/budget_provider.dart';
 import 'package:mobile_app/providers/theme_provider.dart';
 import 'package:mobile_app/screens/auth/login_screen.dart';
+import 'package:mobile_app/screens/main_navigation_screen.dart';
 import 'package:mobile_app/screens/transactions/transactions_screen.dart';
 import 'package:mobile_app/services/notification_service.dart';
 import 'package:mobile_app/services/session_security_service.dart';
@@ -1382,6 +1383,8 @@ void main() {
       expect(provider.textScaleOption, AppTextScaleOption.comfortable);
     });
   });
+
+  addTopNavAndAdminRoleTests();
 }
 
 class _FakeSessionSecurityService extends SessionSecurityService {
@@ -1479,4 +1482,113 @@ class _FakeBudgetProvider extends ChangeNotifier implements BudgetProvider {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void addTopNavAndAdminRoleTests() {
+  group('Top AppBar Layout & Admin Access Visibility', () {
+    testWidgets(
+      'common user sees no profile button, no admin button, and only notification on the right',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              appBar: AppBar(
+                title: MainTopNavTitle(
+                  isDark: false,
+                  isCompactScreen: false,
+                  isAdmin: false,
+                  unreadNotifs: 1,
+                  onBrandTap: () {},
+                  onAdminTap: () {},
+                  onNotificationsTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('top_admin_panel_button')), findsNothing);
+        expect(find.byIcon(Icons.shield_outlined), findsNothing);
+        expect(find.byIcon(Icons.person_rounded), findsNothing);
+        expect(find.byKey(const ValueKey('top_notification_button')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'admin user sees admin panel button on the left and notification only on the rightmost corner',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              appBar: AppBar(
+                title: MainTopNavTitle(
+                  isDark: false,
+                  isCompactScreen: false,
+                  isAdmin: true,
+                  unreadNotifs: 0,
+                  onBrandTap: () {},
+                  onAdminTap: () {},
+                  onNotificationsTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final adminFinder = find.byKey(const ValueKey('top_admin_panel_button'));
+        final notifFinder = find.byKey(const ValueKey('top_notification_button'));
+
+        expect(adminFinder, findsOneWidget);
+        expect(notifFinder, findsOneWidget);
+        expect(find.byIcon(Icons.person_rounded), findsNothing);
+
+        final adminRect = tester.getRect(adminFinder);
+        final notifRect = tester.getRect(notifFinder);
+        final brandRect = tester.getRect(find.text('IN & OUT'));
+
+        // Admin sits on the left cluster next to Brand, well to the left of Notification
+        expect(adminRect.left, greaterThanOrEqualTo(brandRect.right));
+        expect(adminRect.right, lessThan(notifRect.left));
+        // Notification is pinned near the rightmost edge of the 800px viewport
+        expect(notifRect.right, greaterThan(750));
+      },
+    );
+
+    test('AuthProvider.isVerifiedAdminEmail strictly gates verified admin emails only', () {
+      expect(
+        AuthProvider.isVerifiedAdminEmail(
+          email: 'user@example.com',
+          emailVerified: true,
+          authorizedAdmins: ['admin@example.com'],
+        ),
+        isFalse,
+      );
+      expect(
+        AuthProvider.isVerifiedAdminEmail(
+          email: 'egdmadhankumar@gmail.com',
+          emailVerified: false,
+          authorizedAdmins: ['egdmadhankumar@gmail.com'],
+        ),
+        isFalse,
+      );
+      expect(
+        AuthProvider.isVerifiedAdminEmail(
+          email: 'admin@example.com',
+          emailVerified: true,
+          authorizedAdmins: ['admin@example.com'],
+        ),
+        isTrue,
+      );
+      expect(
+        AuthProvider.isVerifiedAdminEmail(
+          email: 'egdmadhankumar@gmail.com',
+          emailVerified: true,
+          authorizedAdmins: const [],
+        ),
+        isTrue,
+      );
+    });
+  });
 }

@@ -306,7 +306,6 @@ class _MainNavigationHomeScaffoldState
     final isAdmin = auth.isUserAdmin;
     final barBgColor = isDark ? Colors.black : Colors.white;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final bool isTinyScreen = screenWidth < 320;
     final bool isCompactScreen = screenWidth < 390;
 
     if (_pendingOpenAddTx && !budget.isLoading) {
@@ -342,211 +341,15 @@ class _MainNavigationHomeScaffoldState
             height: 1,
           ),
         ),
-        title: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // High Priority: Brand mark + Name (auto-scales smoothly on narrow phones)
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => widget.onTabTapped(0),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Ink(
-                            width: isCompactScreen ? 36 : 40,
-                            height: isCompactScreen ? 36 : 40,
-                            decoration: BoxDecoration(
-                              gradient: AppColors.primaryGradient,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryIndigo
-                                      .withValues(alpha: 0.35),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                '₹',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: isCompactScreen ? 20 : 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: isCompactScreen ? 8 : 12),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => widget.onTabTapped(0),
-                        child: ShaderMask(
-                          shaderCallback: (bounds) =>
-                              AppColors.primaryGradient.createShader(bounds),
-                          child: Text(
-                            'IN & OUT',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              fontSize: isCompactScreen ? 18 : 21,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // High Priority: Notification Bell button
-            Container(
-              margin: EdgeInsets.only(
-                right: (isAdmin || !isTinyScreen) ? 6 : 0,
-              ),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                shape: BoxShape.circle,
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  IconButton(
-                    onPressed: () => NotificationSheet.show(context),
-                    icon: Icon(
-                      unreadNotifs > 0
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_none_rounded,
-                      color: unreadNotifs > 0
-                          ? AppColors.accent(isDark)
-                          : AppColors.textHint(isDark),
-                      size: 20,
-                    ),
-                    tooltip: 'Notifications',
-                    constraints: BoxConstraints(
-                      minWidth: isCompactScreen ? 34 : 38,
-                      minHeight: isCompactScreen ? 34 : 38,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                  if (unreadNotifs > 0)
-                    Positioned(
-                      top: 3,
-                      right: 3,
-                      child: Container(
-                        padding: const EdgeInsets.all(3.5),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        constraints:
-                            const BoxConstraints(minWidth: 10, minHeight: 10),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // Medium Priority: Admin Portal (full pill >=390dp, compact icon <390dp)
-            if (isAdmin)
-              Padding(
-                padding: EdgeInsets.only(right: !isTinyScreen ? 6 : 0),
-                child: Tooltip(
-                  message: 'Admin Panel',
-                  child: InkWell(
-                    onTap: () => Navigator.of(context, rootNavigator: true)
-                        .pushNamed('/admin'),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: isCompactScreen
-                          ? const EdgeInsets.all(8)
-                          : const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
-                            ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentTint(isDark),
-                        border: Border.all(
-                          color: AppColors.accent(isDark).withValues(alpha: 0.35),
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.shield_outlined,
-                            size: 16,
-                            color: AppColors.accent(isDark),
-                          ),
-                          if (!isCompactScreen) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              'Admin',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.accent(isDark),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            // Low Priority: Profile shortcut (hidden only <320dp since Accounts tab exists)
-            if (!isTinyScreen)
-              Tooltip(
-                message: 'Accounts & Profile',
-                child: Material(
-                  color: Colors.transparent,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => widget.onTabTapped(2),
-                    child: Container(
-                      width: isCompactScreen ? 34 : 38,
-                      height: isCompactScreen ? 34 : 38,
-                      decoration: const BoxDecoration(
-                        gradient: AppColors.primaryGradient,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.person_rounded,
-                          color: Colors.white,
-                          size: isCompactScreen ? 19 : 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+        title: MainTopNavTitle(
+          isDark: isDark,
+          isCompactScreen: isCompactScreen,
+          isAdmin: isAdmin,
+          unreadNotifs: unreadNotifs,
+          onBrandTap: () => widget.onTabTapped(0),
+          onAdminTap: () => Navigator.of(context, rootNavigator: true)
+              .pushNamed('/admin'),
+          onNotificationsTap: () => NotificationSheet.show(context),
         ),
       ),
       body: SwipeableTabPageView(
@@ -555,6 +358,215 @@ class _MainNavigationHomeScaffoldState
         lockCenterSwipeNotifier: widget.lockCenterSwipeNotifier,
         screens: widget.screens,
       ),
+    );
+  }
+}
+
+/// Top AppBar title row keeping Brand + Admin (left, admin-only) and ONLY
+/// Notification bell in the rightmost corner (no top profile shortcut).
+class MainTopNavTitle extends StatelessWidget {
+  final bool isDark;
+  final bool isCompactScreen;
+  final bool isAdmin;
+  final int unreadNotifs;
+  final VoidCallback onBrandTap;
+  final VoidCallback onAdminTap;
+  final VoidCallback onNotificationsTap;
+
+  const MainTopNavTitle({
+    super.key,
+    required this.isDark,
+    required this.isCompactScreen,
+    required this.isAdmin,
+    required this.unreadNotifs,
+    required this.onBrandTap,
+    required this.onAdminTap,
+    required this.onNotificationsTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Left side: Brand mark + Name + (for Admin only) Admin Panel button
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: onBrandTap,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Ink(
+                              width: isCompactScreen ? 36 : 40,
+                              height: isCompactScreen ? 36 : 40,
+                              decoration: BoxDecoration(
+                                gradient: AppColors.primaryGradient,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primaryIndigo
+                                        .withValues(alpha: 0.35),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '₹',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: isCompactScreen ? 20 : 22,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: isCompactScreen ? 8 : 12),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onBrandTap,
+                          child: ShaderMask(
+                            shaderCallback: (bounds) =>
+                                AppColors.primaryGradient.createShader(bounds),
+                            child: Text(
+                              'IN & OUT',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: isCompactScreen ? 18 : 21,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (isAdmin)
+                  Padding(
+                    padding: EdgeInsets.only(left: isCompactScreen ? 8 : 12),
+                    child: Tooltip(
+                      message: 'Admin Panel',
+                      child: InkWell(
+                        key: const ValueKey('top_admin_panel_button'),
+                        onTap: onAdminTap,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: isCompactScreen
+                              ? const EdgeInsets.all(7)
+                              : const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentTint(isDark),
+                            border: Border.all(
+                              color: AppColors.accent(isDark)
+                                  .withValues(alpha: 0.35),
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.shield_outlined,
+                                size: 16,
+                                color: AppColors.accent(isDark),
+                              ),
+                              if (!isCompactScreen) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Admin',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.accent(isDark),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+
+        // Rightmost corner ONLY: Notification Bell button
+        Container(
+          key: const ValueKey('top_notification_button'),
+          decoration: BoxDecoration(
+            color:
+                isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            shape: BoxShape.circle,
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                onPressed: onNotificationsTap,
+                icon: Icon(
+                  unreadNotifs > 0
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_none_rounded,
+                  color: unreadNotifs > 0
+                      ? AppColors.accent(isDark)
+                      : AppColors.textHint(isDark),
+                  size: 20,
+                ),
+                tooltip: 'Notifications',
+                constraints: BoxConstraints(
+                  minWidth: isCompactScreen ? 36 : 40,
+                  minHeight: isCompactScreen ? 36 : 40,
+                ),
+                padding: EdgeInsets.zero,
+              ),
+              if (unreadNotifs > 0)
+                Positioned(
+                  top: 3,
+                  right: 3,
+                  child: Container(
+                    padding: const EdgeInsets.all(3.5),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
+                    constraints:
+                        const BoxConstraints(minWidth: 10, minHeight: 10),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
