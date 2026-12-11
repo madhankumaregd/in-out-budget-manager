@@ -35,13 +35,31 @@ jobs:
 
       - name: Install Flutter dependencies
         working-directory: mobile_app
-        run: flutter pub get
+        run: |
+          flutter --version
+          flutter pub get
 
-      - name: Run Flutter analyzer and tests
+      - name: Run Flutter analyzer
         working-directory: mobile_app
         run: |
-          flutter analyze --no-pub
-          flutter test --no-pub
+          set -o pipefail
+          if ! flutter analyze --no-pub 2>&1 | tee /tmp/flutter_analyze.log; then
+            grep -E "error •|error -| • " /tmp/flutter_analyze.log | head -n 8 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+
+      - name: Run Flutter tests
+        working-directory: mobile_app
+        run: |
+          set -o pipefail
+          if ! flutter test --no-pub --reporter expanded 2>&1 | tee /tmp/flutter_test.log; then
+            grep -E "\[E\]|EXCEPTION|FAILED|Some tests failed|Test failed" /tmp/flutter_test.log | head -n 8 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Inject optional iOS Firebase config
         env:
@@ -81,7 +99,14 @@ jobs:
 
       - name: Build unsigned iOS release bundle
         working-directory: mobile_app
-        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/app/outputs/symbols
+        run: |
+          set -o pipefail
+          if ! flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/app/outputs/symbols 2>&1 | tee /tmp/flutter_ios_build.log; then
+            grep -E "error:|Error:|FAILED|fatal error:|Command .* failed" /tmp/flutter_ios_build.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Package Payload into In-Out-unsigned.ipa
         run: |
