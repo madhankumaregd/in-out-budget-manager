@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:google_sign_in/google_sign_in.dart';
+import '../firebase_options.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -92,23 +95,35 @@ class AuthService {
     }
   }
 
+  GoogleSignIn _createGoogleSignIn({bool includeServerClientId = true}) {
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    return GoogleSignIn(
+      clientId: isIos ? DefaultFirebaseOptions.iosGoogleClientId : null,
+      serverClientId:
+          includeServerClientId ? DefaultFirebaseOptions.webGoogleClientId : null,
+      scopes: const ['email'],
+    );
+  }
+
   Future<UserCredential?> signInWithGoogle() async {
     lastSignInCreatedNewAccount = false;
     UserCredential? userCredential;
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-    // Direct Native Google Play Services SDK (shows native on-device account picker without any browser redirect)
     GoogleSignInAccount? googleUser;
-    GoogleSignIn googleSignIn = GoogleSignIn(
-      serverClientId: '261710938232-2nqq5ihfeqesmrv91tvqcsnnkdiv3i73.apps.googleusercontent.com',
-      scopes: ['email'],
-    );
+    GoogleSignIn googleSignIn = _createGoogleSignIn();
 
-    try {
+    if (isIos) {
+      // On iOS, let any missing GIDClientID / URL-scheme configuration error surface cleanly.
       googleUser = await googleSignIn.signIn();
-    } catch (_) {
-      // Fallback without explicit serverClientId if needed
-      googleSignIn = GoogleSignIn(scopes: ['email']);
-      googleUser = await googleSignIn.signIn();
+    } else {
+      try {
+        googleUser = await googleSignIn.signIn();
+      } catch (_) {
+        // Fallback on Android debug builds without explicit serverClientId if needed
+        googleSignIn = _createGoogleSignIn(includeServerClientId: false);
+        googleUser = await googleSignIn.signIn();
+      }
     }
 
     if (googleUser == null) return null; // User dismissed/cancelled account picker
@@ -239,7 +254,7 @@ class AuthService {
 
   Future<void> signOut() async {
     try {
-      await GoogleSignIn().signOut();
+      await _createGoogleSignIn(includeServerClientId: false).signOut();
     } catch (_) {}
     await _auth.signOut();
   }

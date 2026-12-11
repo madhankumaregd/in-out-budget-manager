@@ -153,8 +153,16 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (mounted) {
         String msg = e.toString().replaceFirst('Exception: ', '');
-        if (!kIsWeb && Platform.isIOS && (msg.contains('GIDClientID') || msg.contains('URL scheme') || msg.contains('GoogleService-Info'))) {
-          msg = 'Google Sign-In requires GoogleService-Info.plist and GIDClientID URL scheme in the iOS Runner bundle. Please sign in with Email and Password below.';
+        if (!kIsWeb &&
+            Platform.isIOS &&
+            (msg.contains('GIDClientID') ||
+                msg.contains('clientID') ||
+                msg.contains('clientId') ||
+                msg.contains('URL scheme') ||
+                msg.contains('missing support') ||
+                msg.contains('No active configuration') ||
+                msg.contains('GoogleService-Info'))) {
+          msg = 'Google Sign-In requires your iOS GoogleService-Info.plist (GIDClientID + URL scheme) configured in the build. Please sign in with Email and Password below.';
         } else if (msg.contains('10:') || msg.contains('sign_in_failed') || msg.contains('com.google.android.gms')) {
           msg = 'Google Sign-In service is not registered with your debug SHA-1 key. Please sign in with your Email and Password below, or add the SHA-1 fingerprint in Firebase Console.';
         }

@@ -1,7 +1,10 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:google_sign_in/google_sign_in.dart';
+import '../firebase_options.dart';
 import '../models/user_profile_model.dart';
 import '../models/trash_item_model.dart';
 import '../models/api_key_model.dart';
@@ -511,7 +514,12 @@ class AdminService {
     final currentUser = _auth.currentUser;
     if (currentUser == null || currentUser.email == null) return false;
     try {
-      final googleSignIn = GoogleSignIn(scopes: ['email']);
+      final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+      final googleSignIn = GoogleSignIn(
+        clientId: isIos ? DefaultFirebaseOptions.iosGoogleClientId : null,
+        serverClientId: DefaultFirebaseOptions.webGoogleClientId,
+        scopes: const ['email'],
+      );
       final googleUser =
           await googleSignIn.signInSilently() ?? await googleSignIn.signIn();
       if (googleUser == null) return false;

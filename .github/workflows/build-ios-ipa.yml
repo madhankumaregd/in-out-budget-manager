@@ -66,33 +66,83 @@ jobs:
         env:
           PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
         run: |
-          set -euo pipefail
-          PLIST_PATH="mobile_app/ios/Runner/GoogleService-Info.plist"
-          INFO_PLIST="mobile_app/ios/Runner/Info.plist"
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import plistlib
+          import sys
 
-          if [ -n "$PLIST_B64" ]; then
-            python3 -c 'import os, base64; open("mobile_app/ios/Runner/GoogleService-Info.plist", "wb").write(base64.b64decode(os.environ["PLIST_B64"]))'
-            echo "Decoded GoogleService-Info.plist from repository secret."
+          plist_b64 = "".join(os.environ.get("PLIST_B64", "").split())
+          plist_path = "mobile_app/ios/Runner/GoogleService-Info.plist"
+          info_path = "mobile_app/ios/Runner/Info.plist"
+          defines_path = "/tmp/ios_dart_defines.json"
 
-            CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :CLIENT_ID" "$PLIST_PATH" 2>/dev/null || true)
-            REVERSED_CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$PLIST_PATH" 2>/dev/null || true)
+          if not plist_b64:
+              with open(defines_path, "w", encoding="utf-8") as f:
+                  json.dump({}, f)
+              print("::notice::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret not set; iOS Google Sign-In disabled and using DefaultFirebaseOptions.ios fallback.")
+              sys.exit(0)
 
-            if [ -n "$CLIENT_ID" ]; then
-              /usr/libexec/PlistBuddy -c "Delete :GIDClientID" "$INFO_PLIST" 2>/dev/null || true
-              /usr/libexec/PlistBuddy -c "Add :GIDClientID string $CLIENT_ID" "$INFO_PLIST"
-            fi
+          try:
+              plist_bytes = base64.b64decode(plist_b64, validate=True)
+              plist_data = plistlib.loads(plist_bytes)
+          except Exception as exc:
+              print(f"::error::GOOGLE_SERVICE_INFO_PLIST_BASE64 is not a valid Base64 Apple GoogleService-Info.plist: {exc}")
+              sys.exit(1)
 
-            if [ -n "$REVERSED_CLIENT_ID" ]; then
-              /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$INFO_PLIST" 2>/dev/null || true
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$INFO_PLIST"
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$INFO_PLIST"
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor" "$INFO_PLIST"
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$INFO_PLIST"
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED_CLIENT_ID" "$INFO_PLIST"
-            fi
-          else
-            echo "::notice::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret not set; building with DefaultFirebaseOptions.ios."
-          fi
+          with open(plist_path, "wb") as f:
+              f.write(plist_bytes)
+
+          client_id = str(plist_data.get("CLIENT_ID") or "").strip()
+          reversed_client_id = str(plist_data.get("REVERSED_CLIENT_ID") or "").strip()
+          if not client_id or not reversed_client_id:
+              print("::error::GoogleService-Info.plist is missing CLIENT_ID or REVERSED_CLIENT_ID. Enable Google Sign-In in Firebase Authentication, then re-download GoogleService-Info.plist.")
+              sys.exit(1)
+
+          with open(info_path, "rb") as f:
+              info = plistlib.load(f)
+
+          info["GIDClientID"] = client_id
+          info["GIDServerClientID"] = "261710938232-2nqq5ihfeqesmrv91tvqcsnnkdiv3i73.apps.googleusercontent.com"
+          url_types = list(info.get("CFBundleURLTypes") or [])
+          url_types = [
+              entry for entry in url_types
+              if not any(s.startswith("com.googleusercontent.apps.") for s in (entry.get("CFBundleURLSchemes") or []))
+          ]
+          url_types.insert(0, {
+              "CFBundleTypeRole": "Editor",
+              "CFBundleURLSchemes": [reversed_client_id],
+          })
+          info["CFBundleURLTypes"] = url_types
+
+          with open(info_path, "wb") as f:
+              plistlib.dump(info, f)
+
+          dart_defines = {
+              "IOS_GOOGLE_CLIENT_ID": client_id,
+          }
+          for plist_key, define_key in [
+              ("API_KEY", "IOS_FIREBASE_API_KEY"),
+              ("GOOGLE_APP_ID", "IOS_FIREBASE_APP_ID"),
+              ("GCM_SENDER_ID", "IOS_MESSAGING_SENDER_ID"),
+              ("PROJECT_ID", "IOS_PROJECT_ID"),
+              ("STORAGE_BUCKET", "IOS_STORAGE_BUCKET"),
+              ("BUNDLE_ID", "IOS_BUNDLE_ID"),
+          ]:
+              val = str(plist_data.get(plist_key) or "").strip()
+              if val:
+                  dart_defines[define_key] = val
+
+          bundle_id = dart_defines.get("IOS_BUNDLE_ID", "")
+          if bundle_id and bundle_id != "com.inout.budgetmanager.mobileApp":
+              print(f"::warning::GoogleService-Info.plist BUNDLE_ID ({bundle_id}) differs from Xcode PRODUCT_BUNDLE_IDENTIFIER (com.inout.budgetmanager.mobileApp). Google Sign-In requires matching Bundle ID.")
+
+          with open(defines_path, "w", encoding="utf-8") as f:
+              json.dump(dart_defines, f)
+
+          print(f"::notice::Configured iOS Google Sign-In & Firebase from GoogleService-Info.plist (BUNDLE_ID={dart_defines.get('IOS_BUNDLE_ID', 'default')}).")
+          PY
 
       - name: Install iOS CocoaPods dependencies
         working-directory: mobile_app/ios
@@ -109,7 +159,7 @@ jobs:
         working-directory: mobile_app
         run: |
           set -o pipefail
-          if ! flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/app/outputs/symbols 2>&1 | tee /tmp/flutter_ios_build.log; then
+          if ! flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/app/outputs/symbols --dart-define-from-file=/tmp/ios_dart_defines.json 2>&1 | tee /tmp/flutter_ios_build.log; then
             grep -A 5 -E "Could not resolve package dependencies|error:|Error:|FAILED|fatal error:|Command .* failed" /tmp/flutter_ios_build.log | head -n 10 | while IFS= read -r line; do
               echo "::error::$line"
             done
