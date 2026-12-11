@@ -160,13 +160,10 @@ cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../output/apk/In-Out.
 
 #### Option A: Cloud Build without a MacBook (Unsigned `.ipa` via GitHub Actions)
 - A workflow is included at `.github/workflows/build-ios-ipa.yml` (`macos-latest`, Flutter `3.44.1`, CocoaPods static frameworks).
+- Native **Google Sign-In on iOS** is pre-configured for `com.inout.budgetmanager.mobileApp` in `mobile_app/lib/firebase_options.dart` and `mobile_app/ios/Runner/Info.plist` (`GIDClientID`, `GIDServerClientID`, and `CFBundleURLTypes`).
 - Push to `main` (or trigger **Actions -> Build Unsigned iOS IPA -> Run workflow**) on GitHub, then open the green workflow run, scroll to **Artifacts**, download **`In-Out-iOS-Unsigned-IPA`**, and unzip it to get **`In-Out-unsigned.ipa`**.
-- **Enable Google Sign-In on iOS**:
-  1. In **Firebase Console -> Authentication -> Sign-in method**, ensure **Google** is enabled.
-  2. In **Firebase Console -> Project Settings -> Add app -> Apple (iOS)**, register Bundle ID `com.inout.budgetmanager.mobileApp` and download **`GoogleService-Info.plist`**.
-  3. Encode it to Base64 in PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Downloads\GoogleService-Info.plist")) | Set-Clipboard`
-  4. Add GitHub repository secret **`GOOGLE_SERVICE_INFO_PLIST_BASE64`** (**Settings -> Secrets and variables -> Actions**) and re-run **Build Unsigned iOS IPA**.
-- Because Apple restricts direct `.ipa` sideloading, install `In-Out-unsigned.ipa` from a Windows/Mac PC via **Sideloadly** (keep the original Bundle ID; free Apple ID re-signs every 7 days).
+- *(Optional if switching Firebase projects later)* Add a repository secret named `GOOGLE_SERVICE_INFO_PLIST_BASE64` containing Base64 of the new `GoogleService-Info.plist` (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Downloads\GoogleService-Info.plist")) | Set-Clipboard` in PowerShell).
+- Because Apple restricts direct `.ipa` sideloading, install `In-Out-unsigned.ipa` from a Windows/Mac PC via **Sideloadly** (keep the original Bundle ID `com.inout.budgetmanager.mobileApp`; free Apple ID re-signs every 7 days).
 
 #### Option B: Local Build on macOS + Xcode
 1. Download `GoogleService-Info.plist` from **Firebase Console -> Project Settings -> iOS App** (`com.inout.budgetmanager.mobileApp`) and add it to `mobile_app/ios/Runner/Runner.xcodeproj` via Xcode (`Copy items if needed`).

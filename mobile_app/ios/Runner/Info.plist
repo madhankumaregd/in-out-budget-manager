@@ -24,6 +24,21 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>GIDClientID</key>
+	<string>261710938232-rqjmptee9g6l17noqpd05jsusm6c44ie.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>261710938232-2nqq5ihfeqesmrv91tvqcsnnkdiv3i73.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.261710938232-rqjmptee9g6l17noqpd05jsusm6c44ie</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>googlegmail</string>

@@ -10,11 +10,11 @@ class DefaultFirebaseOptions {
 
   static const String _iosApiKey = String.fromEnvironment(
     'IOS_FIREBASE_API_KEY',
-    defaultValue: 'AIzaSyBvoQmmzWwjGqfhIVKBiE8ridGEOdjAnoo',
+    defaultValue: 'AIzaSyAbBPE0dwJTexf_Lktv6xLFTlBFU5v8Ei4',
   );
   static const String _iosAppId = String.fromEnvironment(
     'IOS_FIREBASE_APP_ID',
-    defaultValue: '1:261710938232:ios:256cfd1a4588756e21ad8d',
+    defaultValue: '1:261710938232:ios:4e1842cb54b387e821ad8d',
   );
   static const String _iosMessagingSenderId = String.fromEnvironment(
     'IOS_MESSAGING_SENDER_ID',
@@ -30,6 +30,8 @@ class DefaultFirebaseOptions {
   );
   static const String _iosClientId = String.fromEnvironment(
     'IOS_GOOGLE_CLIENT_ID',
+    defaultValue:
+        '261710938232-rqjmptee9g6l17noqpd05jsusm6c44ie.apps.googleusercontent.com',
   );
   static const String _iosBundleId = String.fromEnvironment(
     'IOS_BUNDLE_ID',

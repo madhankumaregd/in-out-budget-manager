@@ -81,7 +81,7 @@ jobs:
           if not plist_b64:
               with open(defines_path, "w", encoding="utf-8") as f:
                   json.dump({}, f)
-              print("::notice::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret not set; iOS Google Sign-In disabled and using DefaultFirebaseOptions.ios fallback.")
+              print("::notice::GOOGLE_SERVICE_INFO_PLIST_BASE64 secret not set; using configured DefaultFirebaseOptions.ios and Info.plist GIDClientID.")
               sys.exit(0)
 
           try:
